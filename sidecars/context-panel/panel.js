@@ -42,6 +42,7 @@
   let DATA = __PAYLOAD__;
   let RANGE = 'all';
   let EXEC_FILTER = 'all';
+  let SKILL_TAB = null;
   let CTX_EVENT_TYPE = 'all';
   let CTX_EVENT_QUERY = '';
   let CTX_EVENT_EXPANDED = '';
@@ -1085,10 +1086,50 @@ body.theme-dark .agy-cmd-tag,body[class*="theme-dark"] .agy-cmd-tag{background:r
   }
 
   function cardSkills(f) {
+    const installed = (DATA && DATA.installedSkills) || [];
     const total = f.skills.reduce((a, b) => a + b[1], 0);
-    return '<div class="agy-card s3">' +
-      cardHead('spark', '技能加载', f.skills.length + ' 个技能 · ' + total + ' 次加载') +
-      rankList(f.skills) + '</div>';
+    const tab = SKILL_TAB || (f.skills.length > 0 ? 'calls' : 'installed');
+
+    const tabs = '<div class="agy-seg sm" style="margin-bottom:8px">' +
+      '<button type="button" class="' + (tab === 'calls' ? 'on' : '') + '" data-skt="calls">已调用 (' + f.skills.length + ')</button>' +
+      '<button type="button" class="' + (tab === 'installed' ? 'on' : '') + '" data-skt="installed">全部已安装 (' + installed.length + ')</button>' +
+    '</div>';
+
+    let content = '';
+    if (tab === 'calls') {
+      if (f.skills.length > 0) {
+        content = rankList(f.skills);
+      } else {
+        content = '<div class="agy-empty" style="padding:16px 0 10px">当前时段暂无调用记录<br><small style="color:var(--c-dim);margin-top:4px;display:inline-block">Agent 执行任务时会根据需要自动读取技能</small></div>' +
+          '<div style="text-align:center;margin-bottom:6px"><button type="button" class="agy-sd-btn" data-skt="installed" style="margin:0 auto">查看全部 ' + installed.length + ' 个已安装技能</button></div>';
+      }
+    } else {
+      if (!installed.length) {
+        content = '<div class="agy-empty">暂未检测到已安装技能</div>';
+      } else {
+        const callsMap = Object.fromEntries(f.skills);
+        content = '<div class="agy-rk agy-scroll" style="max-height:228px">' + installed.map((s, i) => {
+          const count = callsMap[s.name] || 0;
+          const badge = s.plugin ? s.plugin : s.source;
+          const color = col(i);
+          return '<div class="agy-rk-r" data-tip="' + esc(s.name + (s.plugin ? ' · 插件: ' + s.plugin : ' · 内置/全局') + (count ? '\n当前时段调用 ×' + count : '')) + '">' +
+            '<span class="agy-rk-d" style="background:' + (count > 0 ? color : '#94a3b8') + '"></span>' +
+            '<span class="agy-rk-n agy-mono" style="font-size:11px">' + esc(s.name) + '</span>' +
+            '<span class="agy-cmd-tag" style="font-size:9.5px;padding:1px 5px;opacity:.8;margin-right:2px">' + esc(badge) + '</span>' +
+            (count > 0 ? '<span class="agy-rk-v" style="color:var(--c-accent);font-weight:600">×' + count + '</span>' : '') +
+          '</div>';
+        }).join('') + '</div>';
+      }
+    }
+
+    const sub = (f.skills.length ? f.skills.length + ' 个已用 / ' : '') + installed.length + ' 个已安装' + (total ? ' · ' + total + ' 次加载' : '');
+
+    return '<div class="agy-card s3" data-skillscard>' +
+      cardHead('spark', '技能', sub) +
+      tabs +
+      content +
+      '<div class="agy-ft">技能在 Agent 需要时按需读取；已安装 ' + installed.length + ' 个（来自 Antigravity 插件与内置能力）</div>' +
+    '</div>';
   }
   function cardTools(f) {
     const total = f.tools.reduce((a, b) => a + b[1], 0);
@@ -1159,7 +1200,7 @@ body.theme-dark .agy-cmd-tag,body[class*="theme-dark"] .agy-cmd-tag{background:r
         '<div class="agy-big-p" style="color:' + (pct > 80 ? 'var(--c-bad)' : pct > 60 ? 'var(--c-warn)' : 'var(--c-accent)') + '">' + pct.toFixed(1) + '%</div></div>' +
       sb.stack +
       '<div class="agy-leggrid" style="margin-top:10px;grid-template-columns:repeat(auto-fill,minmax(150px,1fr))">' + sb.legend + '</div>' +
-      '<div class="agy-ft">上下文 = 最后一次请求的输入（含缓存）；分项按字符占比估算。</div>' +
+      '<div class="agy-ft">当前上下文 = 会话累计至当前的完整上下文（含历史缓存与本轮输入）；分项按字符占比估算。</div>' +
     '</div>';
   }
 
@@ -1635,6 +1676,14 @@ body.theme-dark .agy-cmd-tag,body[class*="theme-dark"] .agy-cmd-tag{background:r
     old.replaceWith(tmp.firstElementChild);
   }
 
+  function rerenderSkills() {
+    const old = bodyEl.querySelector('[data-skillscard]');
+    if (!old) return render();
+    const tmp = document.createElement('div');
+    tmp.innerHTML = cardSkills(filtered());
+    old.replaceWith(tmp.firstElementChild);
+  }
+
   function openSession(id, el) {
     const a = document.querySelector('a[href*="/c/' + id + '"]');
     if (a) { close(); a.click(); return; }
@@ -1651,6 +1700,10 @@ body.theme-dark .agy-cmd-tag,body[class*="theme-dark"] .agy-cmd-tag{background:r
   bodyEl.addEventListener('click', (e) => {
     const t = e.target;
     let el;
+    if ((el = t.closest('[data-skt]'))) {
+      SKILL_TAB = el.getAttribute('data-skt');
+      return rerenderSkills();
+    }
     if ((el = t.closest('[data-hm]'))) { HEAT_METRIC = el.getAttribute('data-hm'); return render(); }
     if ((el = t.closest('[data-ssort]'))) {
       SSORT = el.getAttribute('data-ssort');

@@ -40,6 +40,7 @@ function run(args = []) {
   const r = spawnSync(process.execPath, [SCRIPT, ...args], {
     encoding: "utf8",
     timeout: 180000,
+    maxBuffer: 50 * 1024 * 1024,
   });
   return { out: (r.stdout || "").trim(), err: (r.stderr || "").trim(), code: r.status };
 }

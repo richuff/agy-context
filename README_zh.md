@@ -171,7 +171,7 @@ agy plugin install https://github.com/richuff/agy-context
 
 ### 上下文怎么算
 
-**已用量 = 最后一次请求的 `input_tokens + cache_read_tokens`**
+**已用量 = 最新请求发送给模型的完整上下文（`input_tokens + cache_read_tokens`，含全部历史缓存与本轮新增输入）**
 
 这是精确值。分项（系统提示词 / 工具定义 / 用户消息 / 助手消息 / 模型思考 / 工具结果）按 transcript 中各类消息的字符数占比推算，是估算值。
 

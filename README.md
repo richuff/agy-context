@@ -168,7 +168,7 @@ Everything is read from local files under `~/.gemini/antigravity/`:
 
 ### How context usage is computed
 
-**Used = `input_tokens + cache_read_tokens` of the last request**
+**Used = full context of the latest request (`input_tokens + cache_read_tokens`, including historical cache & new input)**
 
 This is exact. The breakdown (system prompt / tool definitions / user messages / assistant messages / model thinking / tool results) is estimated from the character share of each message type in the transcript.
 

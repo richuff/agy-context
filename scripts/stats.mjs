@@ -45,6 +45,40 @@ export function findAppDir(explicit) {
   return null;
 }
 
+export function scanInstalledSkills(appDir) {
+  const home = homedir();
+  const list = [];
+  const seen = new Set();
+  function scanDir(dir, source, pluginName = "") {
+    if (!dir || !existsSync(dir)) return;
+    try {
+      for (const ent of readdirSync(dir, { withFileTypes: true })) {
+        if (!ent.isDirectory()) continue;
+        const skillName = ent.name;
+        const skillMd = join(dir, skillName, "SKILL.md");
+        if (existsSync(skillMd)) {
+          if (!seen.has(skillName)) {
+            seen.add(skillName);
+            list.push({ name: skillName, source, plugin: pluginName });
+          }
+        }
+      }
+    } catch { /* ignore */ }
+  }
+  scanDir(join(appDir || join(home, ".gemini", "antigravity"), "builtin", "skills"), "builtin");
+  scanDir(join(home, ".gemini", "config", "skills"), "global");
+  const pluginsDir = join(home, ".gemini", "config", "plugins");
+  if (existsSync(pluginsDir)) {
+    try {
+      for (const p of readdirSync(pluginsDir, { withFileTypes: true })) {
+        if (!p.isDirectory()) continue;
+        scanDir(join(pluginsDir, p.name, "skills"), "plugin", p.name);
+      }
+    } catch { /* ignore */ }
+  }
+  return list.sort((a, b) => a.name.localeCompare(b.name));
+}
+
 /* ---------------- SQLite ---------------- */
 
 let sqliteImpl = null;
@@ -429,16 +463,36 @@ export function parseTranscript(filePath, options = {}) {
       }
     }
 
-    // 技能加载（tool_calls 里 name 形如 skill 或含 skill 关键字）
+    // 技能加载（通过 read_file/edit_file 读写 SKILL.md 或 skills/<name>/...，或 run_command 涉及 skills，或 tc.name 含 skill）
     if (Array.isArray(d.tool_calls)) {
       for (const tc of d.tool_calls) {
         const nm = tc?.name || "";
-        if (typeof nm === "string" && /skill/i.test(nm)) {
-          out.skills[nm] = (out.skills[nm] || 0) + 1;
+        const pathArg = tc?.args?.Path || tc?.args?.path || tc?.args?.targetPath || "";
+        const cmdArg = tc?.args?.CommandLine || tc?.args?.command || "";
+        let skName = null;
+
+        if (typeof pathArg === "string" && pathArg) {
+          const m = /[\\/]skills[\\/]([a-zA-Z0-9_-]+)/i.exec(pathArg);
+          if (m && m[1]) skName = m[1];
         }
-        const cl = tc?.args?.CommandLine;
-        if (typeof cl === "string") {
-          const first = cl.trim().split(/[\s;&|]+/).filter(Boolean)[0] || "";
+        if (!skName && typeof cmdArg === "string" && cmdArg) {
+          const m = /[\\/]skills[\\/]([a-zA-Z0-9_-]+)/i.exec(cmdArg);
+          if (m && m[1]) skName = m[1];
+        }
+        if (!skName) {
+          const explicit = tc?.args?.skill || tc?.args?.skill_name || tc?.args?.skillName;
+          if (typeof explicit === "string" && explicit) skName = explicit;
+        }
+        if (!skName && typeof nm === "string" && /skill/i.test(nm)) {
+          skName = nm;
+        }
+
+        if (skName) {
+          out.skills[skName] = (out.skills[skName] || 0) + 1;
+        }
+
+        if (typeof cmdArg === "string") {
+          const first = cmdArg.trim().split(/[\s;&|]+/).filter(Boolean)[0] || "";
           if (first && first.length < 40) out.commands[first] = (out.commands[first] || 0) + 1;
         }
       }
@@ -932,7 +986,7 @@ export async function collectAll(appDir, opts = {}) {
       sess.activeSeconds = t.activeSeconds || 0;
       sess.wallSeconds = t.wallSeconds || 0;
 
-      // 当前上下文 = 最后一次请求的 input + cache
+      // 当前上下文 = 最新请求发送给模型的完整上下文（历史缓存 + 新增输入）
       const ctxUsed = (t.lastInputTokens || 0) + (t.lastCacheTokens || 0);
       const chars = t.ctxParts || {};
       const totalChars = Object.values(chars).reduce((a, b) => a + b, 0);
@@ -1109,6 +1163,7 @@ export async function collectAll(appDir, opts = {}) {
   result.commands = sortObj(result.commands);
   result.workspaces = sortObj(result.workspaces);
   result.skills = sortObj(result.skills);
+  result.installedSkills = scanInstalledSkills(appDir);
   result.types = sortObj(result.types);
   result.statuses = sortObj(result.statuses);
   result.programCounts = sortObj(result.programCounts);

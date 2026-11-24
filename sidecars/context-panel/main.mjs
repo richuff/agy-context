@@ -165,8 +165,17 @@ class Cdp {
  */
 
 let statsMod = null;
+let statsModMtime = 0;
 async function getStatsMod() {
-  if (!statsMod) statsMod = await import(pathToFileURL(STATS_SCRIPT).href);
+  try {
+    const mt = statSync(STATS_SCRIPT).mtimeMs;
+    if (!statsMod || statsModMtime !== mt) {
+      statsMod = await import(pathToFileURL(STATS_SCRIPT).href + "?v=" + mt);
+      statsModMtime = mt;
+    }
+  } catch {
+    if (!statsMod) statsMod = await import(pathToFileURL(STATS_SCRIPT).href);
+  }
   return statsMod;
 }
 
