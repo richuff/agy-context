@@ -15,7 +15,7 @@
  * 当前会话通过 URL `/c/<conversationId>` 识别。数据由 main.mjs 通过占位符注入（注释里勿写占位符本身）。
  */
 (() => {
-  const VER = '3.0.20';
+  const VER = '3.0.21';
   const ROOT_ID = '__agy_ctx_root_v3__';
   const ITEM_ID = '__agy_ctx_item_v3__';
   const SIDE_ID = '__agy_ctx_side_v3__';
@@ -2105,10 +2105,31 @@ body.theme-dark .agy-cmd-tag,body[class*="theme-dark"] .agy-cmd-tag{background:r
   mountMenuItem();
 
   let sideTimer = null;
-  const mo = new MutationObserver(() => {
-    if (!document.getElementById(ITEM_ID)) mountMenuItem();
-    if (sideTimer) return;
-    sideTimer = setTimeout(() => { sideTimer = null; mountSideCard(); }, 500);
+  const mo = new MutationObserver((mutations) => {
+    let checkMenu = false;
+    let checkSide = false;
+    for (const m of mutations) {
+      if (m.type === 'childList') {
+        for (const node of m.addedNodes) {
+          if (node.nodeType === 1) {
+            if (!checkMenu && (node.matches?.('[data-testid="sidebar-navigation-items"]') || node.querySelector?.('[data-testid="sidebar-navigation-items"]'))) checkMenu = true;
+            if (!checkSide && (node.matches?.('[data-side-panel-body]') || node.querySelector?.('[data-side-panel-body]'))) checkSide = true;
+          }
+        }
+        for (const node of m.removedNodes) {
+          if (node.nodeType === 1) {
+            if (node.id === ITEM_ID || node.querySelector?.('#' + ITEM_ID)) checkMenu = true;
+            if (node.id === SIDE_ID || node.querySelector?.('#' + SIDE_ID)) checkSide = true;
+          }
+        }
+      }
+      if (checkMenu && checkSide) break;
+    }
+    if (checkMenu && !document.getElementById(ITEM_ID)) mountMenuItem();
+    if (checkSide) {
+      if (sideTimer) return;
+      sideTimer = setTimeout(() => { sideTimer = null; mountSideCard(); }, 600);
+    }
   });
   mo.observe(document.body, { childList: true, subtree: true });
 

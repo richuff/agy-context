@@ -24,7 +24,7 @@
  *   node stats.mjs --app-dir <dir>    # 自定义目录
  */
 
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { homedir } from "node:os";
@@ -227,10 +227,11 @@ export function parseTranscript(filePath, options = {}) {
           at: at || null,
           type: d.type,
           status: typeof d.status === "string" ? d.status : "",
-          text: redactContextText(eventText).slice(0, 6000),
-          truncated: eventText.length > 6000,
+          text: redactContextText(eventText).slice(0, 800),
+          truncated: eventText.length > 800,
           fields: eventFields,
         });
+        if (out.contextEvents.length > 150) out.contextEvents.shift();
       }
     }
     if (options.captureContextEvents && Array.isArray(d.tool_calls)) {
@@ -246,10 +247,11 @@ export function parseTranscript(filePath, options = {}) {
           type: "TOOL_CALL_INPUT",
           status: "",
           tool,
-          text: safeInput.slice(0, 6000),
-          truncated: safeInput.length > 6000,
+          text: safeInput.slice(0, 800),
+          truncated: safeInput.length > 800,
           fields: [],
         });
+        if (out.contextEvents.length > 150) out.contextEvents.shift();
       }
     }
     if (d.status) out.statuses[d.status] = (out.statuses[d.status] || 0) + 1;
@@ -340,6 +342,7 @@ export function parseTranscript(filePath, options = {}) {
               };
               if (Number.isInteger(lineStart) && lineStart > 0) fileOp.lineStart = lineStart;
             }
+            if (out.fileOps.length > 100) out.fileOps.shift();
             out.fileOps.push(fileOp);
           }
           continue;
@@ -419,6 +422,7 @@ export function parseTranscript(filePath, options = {}) {
           prog = (prog.split(/[\\/]+/).filter(Boolean).pop() || "程序");
         }
         prog = redactPath(prog);
+        if (out.execRecords.length > 100) out.execRecords.shift();
         out.execRecords.push({
           step: d.step_index ?? null,
           at: at || m1?.[1] || null,
@@ -438,6 +442,7 @@ export function parseTranscript(filePath, options = {}) {
         if (isBg) out.bgCount++;
       } else {
         // 否则作为「工具执行」条目，用于耗时统计
+        if (out.execRecords.length > 100) out.execRecords.shift();
         out.execRecords.push({
           step: d.step_index ?? null,
           at: at || m1?.[1] || null,
@@ -814,6 +819,17 @@ function redactFiles(filesObj, opts = {}) {
   return Object.fromEntries(Object.entries(out).sort((a, b) => b[1] - a[1]));
 }
 
+const sessionParseCache = new Map();
+
+function getFileMeta(p) {
+  try {
+    const st = statSync(p);
+    return `${st.mtimeMs}:${st.size}`;
+  } catch {
+    return "none";
+  }
+}
+
 export async function collectAll(appDir, opts = {}) {
   const summariesDb = join(appDir, "conversation_summaries.db");
   const convDir = join(appDir, "conversations");
@@ -903,27 +919,171 @@ export async function collectAll(appDir, opts = {}) {
       "transcript.jsonl"
     );
 
-    const sess = {
-      id: s.conversation_id,
-      shortId: String(s.conversation_id).slice(0, 8),
-      title: s.title || s.preview || "(未命名)",
-      steps: Number(s.step_count) || 0,
-      lastModified: s.last_modified_time || null,
-      workspace: parseWorkspace(s.workspace_uris),
-      isSubagent: Boolean(s.parent_conversation_id),
-      parent: s.parent_conversation_id || null,
-      depth: Number(s.nesting_depth) || 0,
-      status: s.status || "",
-      toolCalls: {}, toolTotal: 0,
-      models: {}, files: [], commands: {},
-      contextEventCount: 0,
-      okSteps: 0, failedSteps: 0,
-      tokens: { requests: 0, input: 0, cache: 0, output: 0, total: 0, costUSD: 0 },
-      activeSeconds: 0, wallSeconds: 0,
-      startAt: null, endAt: null,
-      hasDb: existsSync(dbPath),
-      hasTranscript: existsSync(trPath),
-    };
+    const hasTr = existsSync(trPath);
+    const hasDb = existsSync(dbPath);
+    const trMeta = hasTr ? getFileMeta(trPath) : "none";
+    const dbMeta = hasDb ? getFileMeta(dbPath) : "none";
+
+    let item = sessionParseCache.get(s.conversation_id);
+    let sess, t, dbInfo;
+
+    if (item && item.trMeta === trMeta && item.dbMeta === dbMeta) {
+      sess = JSON.parse(JSON.stringify(item.sess));
+      t = item.t;
+      dbInfo = item.dbInfo;
+    } else {
+      sess = {
+        id: s.conversation_id,
+        shortId: String(s.conversation_id).slice(0, 8),
+        title: s.title || s.preview || "(未命名)",
+        steps: Number(s.step_count) || 0,
+        lastModified: s.last_modified_time || null,
+        workspace: parseWorkspace(s.workspace_uris),
+        isSubagent: Boolean(s.parent_conversation_id),
+        parent: s.parent_conversation_id || null,
+        depth: Number(s.nesting_depth) || 0,
+        status: s.status || "",
+        toolCalls: {}, toolTotal: 0,
+        models: {}, files: [], commands: {},
+        contextEventCount: 0,
+        okSteps: 0, failedSteps: 0,
+        tokens: { requests: 0, input: 0, cache: 0, output: 0, total: 0, costUSD: 0 },
+        activeSeconds: 0, wallSeconds: 0,
+        startAt: null, endAt: null,
+        hasDb, hasTranscript: hasTr,
+      };
+
+      t = hasTr ? parseTranscript(trPath) : null;
+      if (t) {
+        sess.contextEventCount = t.contextEventCount || 0;
+        sess.tokens = {
+          requests: t.requests,
+          input: t.inputTokens,
+          cache: t.cacheReadTokens,
+          output: t.outputTokens,
+          total: t.inputTokens + t.outputTokens,
+          costUSD: estimateCost(t),
+        };
+        sess.startAt = t.firstAt;
+        sess.endAt = t.lastAt;
+
+        for (const [m, c] of Object.entries(t.models)) {
+          const nm = normalizeModel(m);
+          if (nm) sess.models[nm] = (sess.models[nm] || 0) + c;
+        }
+
+        for (const [nm, c] of Object.entries(t.toolCalls)) {
+          sess.toolCalls[nm] = (sess.toolCalls[nm] || 0) + c;
+          sess.toolTotal += c;
+        }
+
+        sess.timeCats = { ...(t.timeCats || {}) };
+        sess.skills = { ...(t.skills || {}) };
+        sess.programCounts = { ...(t.programCounts || {}) };
+        sess.days = {};
+
+        for (const ev of t.events) {
+          if (!ev.at) continue;
+          const localTime = localDateHour(ev.at);
+          if (!localTime) continue;
+          sess.days[localTime.day] = (sess.days[localTime.day] || 0) + ev.in + ev.out;
+        }
+
+        sess.activeSeconds = t.activeSeconds || 0;
+        sess.wallSeconds = t.wallSeconds || 0;
+
+        const ctxUsed = (t.lastInputTokens || 0) + (t.lastCacheTokens || 0);
+        const chars = t.ctxParts || {};
+        const totalChars = Object.values(chars).reduce((a, b) => a + b, 0);
+        const NAMES = {
+          sysPrompt: '系统提示词', toolDef: '工具定义', userMsg: '用户消息',
+          assistantMsg: '助手消息', toolResult: '工具结果', modelThink: '模型思考',
+        };
+        const parts = {};
+        if (ctxUsed > 0 && totalChars > 0) {
+          for (const [k, v] of Object.entries(chars)) {
+            if (!v) continue;
+            const name = NAMES[k] || k;
+            parts[name] = {
+              tokens: Math.round(ctxUsed * (v / totalChars)),
+              chars: v,
+              items: (t.ctxItems && t.ctxItems[k]) || 0,
+            };
+          }
+        }
+        sess.context = {
+          used: ctxUsed,
+          parts,
+          requests: t.requests || 0,
+        };
+        sess.fileOps = (t.fileOps || []).slice(-100).map(function (f) {
+          return { ...f, path: redactPath(f.path) };
+        });
+        sess.truncations = t.truncations || [];
+
+        for (const [k, v] of Object.entries(t.commands || {})) {
+          sess.commands[k] = (sess.commands[k] || 0) + v;
+        }
+      }
+
+      dbInfo = { okSteps: 0, failedSteps: 0, commands: {}, files: [], toolCalls: {}, models: {} };
+      if (hasDb) {
+        const steps = await query(dbPath, "SELECT idx, status, step_payload FROM steps ORDER BY idx");
+        for (const st of steps) {
+          const stt = Number(st.status);
+          if (stt === 3) dbInfo.okSteps++;
+          else if (stt && stt !== 3) dbInfo.failedSteps++;
+
+          if (!st.step_payload) continue;
+          for (const c of extractCommands(st.step_payload)) {
+            dbInfo.commands[c] = (dbInfo.commands[c] || 0) + 1;
+          }
+          for (const p of extractPaths(st.step_payload)) {
+            if (!dbInfo.files.includes(p) && dbInfo.files.length < 200) dbInfo.files.push(p);
+          }
+        }
+
+        if (!hasTr) {
+          for (const st of steps) {
+            if (!st.step_payload) continue;
+            for (const tName of extractToolCalls(st.step_payload)) {
+              dbInfo.toolCalls[tName] = (dbInfo.toolCalls[tName] || 0) + 1;
+            }
+          }
+        }
+
+        const gens = await query(dbPath, "SELECT data FROM gen_metadata");
+        for (const g of gens) {
+          if (!g.data) continue;
+          for (const m of extractModels(g.data)) {
+            const nm = normalizeModel(m);
+            if (nm) dbInfo.models[nm] = (dbInfo.models[nm] || 0) + 1;
+          }
+        }
+      }
+
+      sess.okSteps = dbInfo.okSteps;
+      sess.failedSteps = dbInfo.failedSteps;
+      for (const [c, cnt] of Object.entries(dbInfo.commands)) {
+        sess.commands[c] = (sess.commands[c] || 0) + cnt;
+      }
+      for (const [nm, cnt] of Object.entries(dbInfo.models)) {
+        sess.models[nm] = (sess.models[nm] || 0) + cnt;
+      }
+      for (const [tName, cnt] of Object.entries(dbInfo.toolCalls)) {
+        sess.toolCalls[tName] = (sess.toolCalls[tName] || 0) + cnt;
+        sess.toolTotal += cnt;
+      }
+      sess.files = dbInfo.files;
+
+      sessionParseCache.set(s.conversation_id, {
+        trMeta,
+        dbMeta,
+        sess: JSON.parse(JSON.stringify(sess)),
+        t,
+        dbInfo
+      });
+    }
 
     if (sess.isSubagent) result.totals.subagents++;
 
@@ -932,47 +1092,19 @@ export async function collectAll(appDir, opts = {}) {
       result.workspaces[key] = (result.workspaces[key] || 0) + 1;
     }
 
-    // ---- transcript（token 权威来源）----
-    if (sess.hasTranscript) {
-      const t = parseTranscript(trPath);
-      sess.contextEventCount = t.contextEventCount || 0;
-      sess.tokens = {
-        requests: t.requests,
-        input: t.inputTokens,
-        cache: t.cacheReadTokens,
-        output: t.outputTokens,
-        total: t.inputTokens + t.outputTokens,
-        costUSD: estimateCost(t),
-      };
-      sess.startAt = t.firstAt;
-      sess.endAt = t.lastAt;
-
+    if (t) {
       for (const [m, c] of Object.entries(t.models)) {
         const nm = normalizeModel(m);
-        if (!nm) continue;
-        sess.models[nm] = (sess.models[nm] || 0) + c;
-        result.models[nm] = (result.models[nm] || 0) + c;
+        if (nm) result.models[nm] = (result.models[nm] || 0) + c;
       }
-
       for (const [nm, c] of Object.entries(t.toolCalls)) {
-        sess.toolCalls[nm] = (sess.toolCalls[nm] || 0) + c;
-        sess.toolTotal += c;
         result.toolUsage[nm] = (result.toolUsage[nm] || 0) + c;
       }
-
-      // 单会话细分（供侧边面板 / 会话卡片使用）
-      sess.timeCats = { ...(t.timeCats || {}) };
-      sess.skills = { ...(t.skills || {}) };
-      sess.programCounts = { ...(t.programCounts || {}) };
-      sess.days = {};
-
-      // 按天 / 按小时
       for (const ev of t.events) {
         if (!ev.at) continue;
         const localTime = localDateHour(ev.at);
         if (!localTime) continue;
         const day = localTime.day;
-        sess.days[day] = (sess.days[day] || 0) + ev.in + ev.out;
         const hour = localTime.hour;
         result.daily[day] = result.daily[day] || { tokens: 0, cost: 0, requests: 0, steps: 0 };
         const tok = ev.in + ev.out;
@@ -982,48 +1114,12 @@ export async function collectAll(appDir, opts = {}) {
           (ev.in / 1e6) * PRICE.input + (ev.out / 1e6) * PRICE.output + (ev.cache / 1e6) * PRICE.cache;
         if (hour) result.hourly[hour] = (result.hourly[hour] || 0) + tok;
       }
-
-      sess.activeSeconds = t.activeSeconds || 0;
-      sess.wallSeconds = t.wallSeconds || 0;
-
-      // 当前上下文 = 最新请求发送给模型的完整上下文（历史缓存 + 新增输入）
-      const ctxUsed = (t.lastInputTokens || 0) + (t.lastCacheTokens || 0);
-      const chars = t.ctxParts || {};
-      const totalChars = Object.values(chars).reduce((a, b) => a + b, 0);
-      const NAMES = {
-        sysPrompt: '系统提示词', toolDef: '工具定义', userMsg: '用户消息',
-        assistantMsg: '助手消息', toolResult: '工具结果', modelThink: '模型思考',
-      };
-      const parts = {};
-      if (ctxUsed > 0 && totalChars > 0) {
-        for (const [k, v] of Object.entries(chars)) {
-          if (!v) continue;
-          const name = NAMES[k] || k;
-          parts[name] = {
-            tokens: Math.round(ctxUsed * (v / totalChars)),
-            chars: v,
-            items: (t.ctxItems && t.ctxItems[k]) || 0,
-          };
-        }
-      }
-      sess.context = {
-        used: ctxUsed,
-        parts,
-        requests: t.requests || 0,
-      };
-      sess.fileOps = (t.fileOps || []).map(function (f) {
-        return { ...f, path: redactPath(f.path) };
-      });
-      sess.truncations = t.truncations || [];
       result.totals.activeSeconds += sess.activeSeconds;
       result.totals.wallSeconds += sess.wallSeconds;
 
-      // 耗时分类累加
       for (const [k, v] of Object.entries(t.timeCats || {})) {
         result.timeCats[k] = (result.timeCats[k] || 0) + (v || 0);
       }
-
-      // 命令执行明细合并
       for (const rec of t.execRecords || []) {
         result.execRecords.push({ ...rec, session: sess.shortId, title: sess.title });
       }
@@ -1035,7 +1131,6 @@ export async function collectAll(appDir, opts = {}) {
       for (const [k, v] of Object.entries(t.exitCodes || {})) {
         result.exitCodes[k] = (result.exitCodes[k] || 0) + v;
       }
-
       for (const [k, v] of Object.entries(t.skills || {})) {
         result.skills[k] = (result.skills[k] || 0) + v;
       }
@@ -1046,7 +1141,6 @@ export async function collectAll(appDir, opts = {}) {
         result.statuses[k] = (result.statuses[k] || 0) + v;
       }
       for (const [k, v] of Object.entries(t.commands || {})) {
-        sess.commands[k] = (sess.commands[k] || 0) + v;
         result.commands[k] = (result.commands[k] || 0) + v;
       }
 
@@ -1065,59 +1159,23 @@ export async function collectAll(appDir, opts = {}) {
       }
     }
 
-    // ---- steps DB（文件路径 + 命令 + 状态 + 模型名兜底）----
-    if (sess.hasDb) {
-      const steps = await query(dbPath, "SELECT idx, status, step_payload FROM steps ORDER BY idx");
-      for (const st of steps) {
-        const stt = Number(st.status);
-        if (stt === 3) sess.okSteps++;
-        else if (stt && stt !== 3) sess.failedSteps++;
-
-        if (!st.step_payload) continue;
-        for (const c of extractCommands(st.step_payload)) {
-          sess.commands[c] = (sess.commands[c] || 0) + 1;
-          result.commands[c] = (result.commands[c] || 0) + 1;
-        }
-        for (const p of extractPaths(st.step_payload)) {
-          if (!sess.files.includes(p)) sess.files.push(p);
-        }
+    if (dbInfo) {
+      for (const [c, cnt] of Object.entries(dbInfo.commands)) {
+        result.commands[c] = (result.commands[c] || 0) + cnt;
       }
-      // 若 transcript 缺失，退化用 protobuf 抽工具名
-      if (!sess.hasTranscript) {
-        for (const st of steps) {
-          if (!st.step_payload) continue;
-          for (const t of extractToolCalls(st.step_payload)) {
-            sess.toolCalls[t] = (sess.toolCalls[t] || 0) + 1;
-            sess.toolTotal++;
-            result.toolUsage[t] = (result.toolUsage[t] || 0) + 1;
-          }
-        }
+      for (const [nm, cnt] of Object.entries(dbInfo.models)) {
+        result.models[nm] = (result.models[nm] || 0) + cnt;
       }
-
-      // 模型名权威来源：gen_metadata（transcript 里没有 model 字段）
-      const gens = await query(dbPath, "SELECT data FROM gen_metadata");
-      const modelCounts = {};
-      for (const g of gens) {
-        if (!g.data) continue;
-        for (const m of extractModels(g.data)) {
-          const nm = normalizeModel(m);
-          if (nm) modelCounts[nm] = (modelCounts[nm] || 0) + 1;
-        }
+      for (const [tName, cnt] of Object.entries(dbInfo.toolCalls)) {
+        result.toolUsage[tName] = (result.toolUsage[tName] || 0) + cnt;
       }
-      for (const [nm, c] of Object.entries(modelCounts)) {
-        // transcript 已有则累加，否则赋值
-        sess.models[nm] = (sess.models[nm] || 0) + c;
-        result.models[nm] = (result.models[nm] || 0) + c;
+      for (const p of dbInfo.files) {
+        const key = String(p).toLowerCase();
+        if (!result.__fileSeen) result.__fileSeen = new Map();
+        const display = result.__fileSeen.get(key) || p;
+        if (!result.__fileSeen.has(key)) result.__fileSeen.set(key, p);
+        result.files[display] = (result.files[display] || 0) + 1;
       }
-    }
-
-    for (const p of sess.files) {
-      // Windows 路径大小写不敏感：统一小写去重，避免同一个文件出现两条
-      const key = String(p).toLowerCase();
-      if (!result.__fileSeen) result.__fileSeen = new Map();
-      const display = result.__fileSeen.get(key) || p;
-      if (!result.__fileSeen.has(key)) result.__fileSeen.set(key, p);
-      result.files[display] = (result.files[display] || 0) + 1;
     }
 
     result.totals.steps += sess.steps;

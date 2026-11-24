@@ -198,7 +198,11 @@ function dataFingerprint(appDir) {
   return h.digest("hex");
 }
 
-const STATS_MIN_INTERVAL = 8000;   // 数据持续变化时，最快 8 秒重算一次
+let isPanelOpen = false;
+function getMinInterval() {
+  return isPanelOpen ? 10000 : 25000;
+}
+
 let stats = { data: null, json: "", hash: "", fp: "", at: 0 };
 
 async function refreshStats() {
@@ -211,7 +215,7 @@ async function refreshStats() {
     }
     const fp = dataFingerprint(appDirCache);
     if (stats.data && fp === stats.fp) return false;
-    if (stats.data && Date.now() - stats.at < STATS_MIN_INTERVAL) return false;
+    if (stats.data && Date.now() - stats.at < getMinInterval()) return false;
     const d = await mod.collectAll(appDirCache, {});
     return setStats(d, fp);
   } catch (e) {
@@ -385,10 +389,11 @@ async function sync(cdp, sessionId) {
   if (!stats.data) return;
   const payload = await pagePayload(cdp, sessionId);
   const b = readBuild();
-  // 页面里当前的构建版本 + 数据版本 + 前端待持久化设置
+  // 页面里当前的构建版本 + 数据版本 + 前端待持久化设置 + 浮层是否打开
   const probe = await evalIn(cdp, sessionId,
-    "JSON.stringify([window.__agyCtxBuild||'', window.__agyCtxDataHash||'', window.__agyPendingSettings||null])");
-  const [pageBuild, pageHash, pendingSettings] = JSON.parse(probe || '["","",null]');
+    "JSON.stringify([window.__agyCtxBuild||'', window.__agyCtxDataHash||'', window.__agyPendingSettings||null, !!document.querySelector('#__agy_ctx_mask__.on')])");
+  const [pageBuild, pageHash, pendingSettings, openState] = JSON.parse(probe || '["","",null,false]');
+  isPanelOpen = Boolean(openState);
 
   if (pendingSettings && typeof pendingSettings === "object") {
     writeSettingsFile(pendingSettings);
@@ -444,10 +449,11 @@ async function tick() {
     currentCdp = null;
     pageSession = null;
   }
-  // 成功一轮后清零失败计数，恢复正常节奏（每轮只发一个极小探针，数据/代码变了才推送）
+  // 成功一轮后清零失败计数，面板未打开时降低轮询开销
+  const baseDelay = isPanelOpen ? 10000 : 25000;
   const delay = consecutiveFailures > 0
-    ? Math.min(5000 + consecutiveFailures * 2000, 20000)
-    : 5000;
+    ? Math.min(baseDelay + consecutiveFailures * 3000, 30000)
+    : baseDelay;
   schedule(delay);
 }
 
