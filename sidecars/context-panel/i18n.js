@@ -238,6 +238,7 @@
     "行": " lines",
     "共 ": "Total ",
     "共": "Total",
+    "配置": "Config",
     "文档": "Docs",
     "其他": "Other",
     "字符": "chars",
