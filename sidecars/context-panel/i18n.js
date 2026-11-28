@@ -315,6 +315,31 @@
     "上下文": "Context",           // 落单兜底（长词「当前上下文/上下文总览」已优先匹配）
     "不含": "excl.",
     "无 token": "No token",
+
+    // 按步查看 (Steps)
+    "悬停查看单步输入/思考/生成详细构成": "Hover a row to inspect step input / thinking / output breakdown",
+    "上下文/思考/正文": "Context/Think/Out",
+    "暂无步骤记录": "No step records yet",
+    "按步查看": "By Step",
+    "最新在前": "Newest first",
+    "首字(TTFT): ": "TTFT: ",
+    "缓存命中: ": "Cache hit: ",
+    "单步费用: ": "Step cost: ",
+    " 步": " steps",
+    "步序 ": "Step ",
+    "步序": "Step",
+    "模型: ": "Model: ",
+    "模型": "Model",
+    "速度: ": "Speed: ",
+    "速度": "Speed",
+    "首字": "TTFT",
+    "耗时 ": "took ",
+    "上下文: ": "Context: ",
+    "思考: ": "Thinking: ",
+    "正文: ": "Output: ",
+    "思考": "Thinking",
+    "正文": "Output",
+    "缓存": "Cache",
   };
 
   /* 单次正则替换：长词优先（按长度降序拼进交替分支），一次扫描完成，比逐词 split/join 快一个数量级 */
