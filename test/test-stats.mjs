@@ -105,7 +105,7 @@ if (mod) {
   // extractPaths
   {
     // protobuf 里存的是单反斜杠路径（不是 JSON 转义形态）
-    const payload = Buffer.from("D:\\Mygit\\MiniSTL\\General\\LinkList.hpp", "latin1");
+    const payload = Buffer.from("D:\\projects\\example-app\\General\\LinkList.hpp", "latin1");
     const paths = extractPaths(payload);
     if (paths.some((p) => p.includes("LinkList.hpp"))) ok("extractPaths 识别 Windows 路径", paths[0]);
     else bad("extractPaths 识别 Windows 路径", JSON.stringify(paths));
@@ -119,7 +119,7 @@ if (mod) {
   }
 
   {
-    const payload = Buffer.from("d:\\Mygit:}file:///C:/Users/x/a.hpp", "latin1");
+    const payload = Buffer.from("d:\\projects:}file:///C:/Users/x/a.hpp", "latin1");
     const paths = extractPaths(payload);
     if (!paths.some((p) => p.includes(":}file:///"))) ok("extractPaths 清理脏前缀", JSON.stringify(paths));
     else bad("extractPaths 清理脏前缀", JSON.stringify(paths));

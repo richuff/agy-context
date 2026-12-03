@@ -198,7 +198,7 @@ All paths are redacted before display:
 |---|---|
 | `C:\Users\<user>\...` | `~\...` |
 | `C:\Users\<user>\.gemini\antigravity\brain\<uuid>\scratch\x.exe` | `~\…\scratch\x.exe` |
-| `D:\Mygit\foo\bar.hpp` | `…\foo\bar.hpp` |
+| `D:\projects\foo\bar.hpp` | `…\foo\bar.hpp` |
 
 - Home directory collapsed to `~`
 - Deep paths compressed to `…\last two segments`

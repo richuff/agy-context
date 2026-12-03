@@ -27,7 +27,7 @@ node "<plugin_root>/scripts/stats.mjs"
 |---|---|
 | `node scripts/stats.mjs` | 全局概览 |
 | `node scripts/stats.mjs --days 7` | 最近 7 天 |
-| `node scripts/stats.mjs --session 521b7d3e` | 单会话详情 |
+| `node scripts/stats.mjs --session a1b2c3d4` | 单会话详情 |
 | `node scripts/stats.mjs --json` | 机器可读 |
 
 ## 数据能回答什么
@@ -61,7 +61,7 @@ node "<plugin_root>/scripts/stats.mjs"
 
 ### 问「花在哪了」
 
-> 最费的是会话 `521b7d3e`（MiniSTL 数据结实现），809k token，占总量 83%。
+> 最费的是会话 `a1b2c3d4`（示例项目），809k token，占总量 83%。
 > 主力模型 gemini-3.8-flash（134 次），claude-opus-4-6 thinking 用了 75 次。
 
 ### 必须说明的边界

@@ -600,7 +600,7 @@ const KNOWN_TOOLS = [
  * 对命令文本做隐私脱敏：
  *   C:\Users\<me>\...  -> ~\...
  *   /home/<me>/...       -> ~/...
- *   d:\Mygit\x\y.hpp    -> …\x\y.hpp （保留末两段，去掉盘符根）
+ *   d:\projects\x\y.hpp    -> …\x\y.hpp （保留末两段，去掉盘符根）
  * 目标：不暴露主目录全路径，同时保留命令可读性。
  */
 const HOME_DIR = homedir();
@@ -625,7 +625,7 @@ function redactPath(text) {
     if (parts.length <= 3) return m;
     return "…\\" + parts.slice(-2).join("\\");
   });
-  // 单独的两段盘符路径（d:\Mygit）保留目录名但去掉盘符
+  // 单独的两段盘符路径（d:\projects）保留目录名但去掉盘符
   s = s.replace(/\b[A-Za-z]:[\\/]([^\\/\s"';&|]+)/gi, (m, name) => "…\\" + name);
   return s;
 }

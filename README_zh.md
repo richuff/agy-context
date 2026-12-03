@@ -201,7 +201,7 @@ agy plugin install https://github.com/richuff/agy-context
 |---|---|
 | `C:\Users\<user>\...` | `~\...` |
 | `C:\Users\<user>\.gemini\antigravity\brain\<uuid>\scratch\x.exe` | `~\…\scratch\x.exe` |
-| `D:\Mygit\foo\bar.hpp` | `…\foo\bar.hpp` |
+| `D:\projects\foo\bar.hpp` | `…\foo\bar.hpp` |
 
 - 主目录折叠为 `~`
 - 深层路径压缩为 `…\最后两段`
