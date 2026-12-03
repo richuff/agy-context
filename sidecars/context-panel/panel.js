@@ -15,25 +15,12 @@
  * 当前会话通过 URL `/c/<conversationId>` 识别。数据由 main.mjs 通过占位符注入（注释里勿写占位符本身）。
  */
 (() => {
-  const VER = '3.0.21';
+  const VER = '3.1.2';
   const ROOT_ID = '__agy_ctx_root_v3__';
   const ITEM_ID = '__agy_ctx_item_v3__';
   const SIDE_ID = '__agy_ctx_side_v3__';
   const TIP_ID = '__agy_ctx_tip_v3__';
   const STYLE_ID = '__agy_ctx_style_v3__';
-
-  /* ---------- 已注入：只推数据 ---------- */
-  if (document.getElementById(ROOT_ID)) {
-    ensureStyles();
-    if (window.__agyCtxVer === VER && window.__agyCtxUpdate) {
-      try { window.__agyCtxUpdate(__PAYLOAD__); } catch (e) { /* ignore */ }
-      return 'already-injected';
-    }
-    // 版本不同：卸载旧实例后重新注入
-    if (typeof window.__agyCtxDispose === 'function') {
-      try { window.__agyCtxDispose(); } catch (e) { /* ignore */ }
-    }
-  }
 
   /* ---------- 兼容 v2：移除旧样式并隐藏旧元素（旧定时器无法回收，重载窗口后彻底消失） ---------- */
   const legacyStyle = document.getElementById('__agy_ctx_style__');
@@ -90,8 +77,8 @@
     try {
       window.__agySettings = window.__agySettings || {};
       window.__agySettings[k] = v;
-      window.__actxPendingSettings = window.__actxPendingSettings || {};
-      window.__actxPendingSettings[k] = v;
+      window.__agyPendingSettings = window.__agyPendingSettings || {};
+      window.__agyPendingSettings[k] = v;
     } catch (e) {}
   };
 
@@ -184,6 +171,7 @@
     cut: '<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8.1 8.1L20 20M8.1 15.9L20 4"/>',
     sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
     search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>',
+    list: '<line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/>',
     gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
   };
   const icon = (k) => '<svg class="agy-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">' + (IC[k] || '') + '</svg>';
@@ -670,6 +658,26 @@
 #${SIDE_ID} .agy-f-path{min-width:0!important;flex:1 1 auto!important;overflow:hidden!important;text-overflow:ellipsis!important;white-space:nowrap!important}
 #${SIDE_ID} .agy-ft{width:100%!important;max-width:100%!important;box-sizing:border-box!important;overflow:hidden!important;text-overflow:ellipsis!important;white-space:nowrap!important}
 
+/* ---- 按步查看表格样式 ---- */
+.agy-steps-wrap{width:100%!important;box-sizing:border-box!important;max-height:280px;overflow-y:auto!important;overflow-x:auto!important;-webkit-overflow-scrolling:touch;border-radius:6px;border:1px solid var(--c-line);background:var(--c-card);margin-top:6px}
+.agy-steps-tbl{width:100%!important;min-width:460px;border-collapse:collapse;font-size:11px;font-family:var(--font-mono,ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace);text-align:left;line-height:1.4}
+.agy-steps-tbl thead th{position:sticky;top:0;background:var(--c-soft);color:var(--c-mut);font-weight:600;font-size:10px;padding:5px 6px;border-bottom:1px solid var(--c-line);white-space:nowrap;z-index:2}
+.agy-steps-tbl tbody tr{border-bottom:1px solid var(--c-line);transition:background .15s}
+.agy-steps-tbl tbody tr:last-child{border-bottom:none}
+.agy-steps-tbl tbody tr:hover{background:var(--c-hover)}
+.agy-steps-tbl td{padding:5px 6px;white-space:nowrap;color:var(--c-fg);font-size:10.5px}
+.agy-steps-tbl .td-step{color:var(--c-dim);font-weight:600}
+.agy-steps-tbl .td-model{color:var(--c-accent);font-weight:550}
+.agy-steps-tbl .td-speed{color:var(--c-fg)}
+.agy-steps-tbl .td-ttft{color:var(--c-mut)}
+.agy-steps-tbl .td-ctx{color:var(--c-fg2);letter-spacing:-0.2px}
+.agy-steps-tbl .agy-slash{color:var(--c-dim);margin:0 1px;opacity:0.65;font-weight:400}
+.agy-steps-tbl .td-cache{color:#10b981;font-weight:500}
+.agy-steps-tbl .td-cache.bad{color:var(--c-bad,#ef4444);font-weight:600}
+.agy-steps-tbl .td-cost{color:#f59e0b;font-weight:500;text-align:right}
+.agy-steps-tbl th:last-child{text-align:right}
+#${SIDE_ID} .agy-steps-wrap{max-height:260px!important;overflow-x:auto!important}
+
 /* ---------- 深色 ---------- */
 body.theme-dark .agy-scope,body[class*="theme-dark"] .agy-scope,body.vscode-dark .agy-scope{
   --c-page:#141518;--c-card:#1c1d22;--c-fg:#e8e9ec;--c-fg2:#c9ccd3;--c-mut:#9ba1ad;--c-dim:#6f7581;--c-line:#2a2c33;
@@ -677,6 +685,18 @@ body.theme-dark .agy-scope,body[class*="theme-dark"] .agy-scope,body.vscode-dark
 body.theme-dark .agy-cmd-tag,body[class*="theme-dark"] .agy-cmd-tag{background:rgba(16,185,129,.15)}
 `;
   ensureStyles();
+
+  /* ---------- 已注入：只推数据 ---------- */
+  if (document.getElementById(ROOT_ID)) {
+    if (window.__agyCtxVer === VER && window.__agyCtxUpdate) {
+      try { window.__agyCtxUpdate(__PAYLOAD__); } catch (e) { /* ignore */ }
+      return 'already-injected';
+    }
+    // 版本不同：卸载旧实例后重新注入
+    if (typeof window.__agyCtxDispose === 'function') {
+      try { window.__agyCtxDispose(); } catch (e) { /* ignore */ }
+    }
+  }
 
   /* ==========================================================================
      浮动提示 + 交互委托（环形图 / 堆叠条 / 图例联动）
@@ -1201,6 +1221,72 @@ body.theme-dark .agy-cmd-tag,body[class*="theme-dark"] .agy-cmd-tag{background:r
       sb.stack +
       '<div class="agy-leggrid" style="margin-top:10px;grid-template-columns:repeat(auto-fill,minmax(150px,1fr))">' + sb.legend + '</div>' +
       '<div class="agy-ft">当前上下文 = 会话累计至当前的完整上下文（含历史缓存与本轮输入）；分项按字符占比估算。</div>' +
+    '</div>';
+  }
+
+  /* ---- 当前会话：按步查看 ---- */
+  function cardSteps(sess) {
+    const rawList = (sess && sess.stepRecords) || [];
+    const list = rawList.slice().reverse();
+    const totalSteps = list.length;
+
+    if (!totalSteps) {
+      return '<div class="agy-card s12">' +
+        cardHead('list', '按步查看') +
+        '<div class="agy-empty">暂无步骤记录</div>' +
+      '</div>';
+    }
+
+    const rows = list.map((r) => {
+      const stepStr = r.step != null ? '#' + r.step : '—';
+      const modelStr = esc(r.model || 'Flash');
+      const speedStr = r.speed != null ? r.speed + ' t/s' : '—';
+      const ttftStr = r.ttft != null ? r.ttft + 's' : '—';
+      const ctxK = (r.ctxT || 0) >= 1000 ? Math.round((r.ctxT || 0) / 1000) + 'k' : String(r.ctxT || 0);
+      const ctxThinkOut = esc(ctxK) + '<span class="agy-slash">/</span>' + (r.thT || 0) + '<span class="agy-slash">/</span>' + (r.outT || 0);
+      const cacheStr = r.cachePct != null ? Number(r.cachePct).toFixed(1) + '%' : '—';
+      const isLowCache = r.cachePct != null && Number(r.cachePct) < 50;
+      const cacheCls = 'td-cache' + (isLowCache ? ' bad' : '');
+      const costStr = '$' + (r.cost != null ? Number(r.cost).toFixed(4) : '0.0000');
+
+      const tipText = '步序 ' + stepStr + '\n' +
+        '模型: ' + (r.modelFull || r.model || 'Flash') + '\n' +
+        '速度: ' + speedStr + (r.durSec != null ? ' (耗时 ' + r.durSec + 's)' : '') + '\n' +
+        '首字(TTFT): ' + ttftStr + '\n' +
+        '上下文: ' + fn(r.ctxT || 0) + ' (输入 ' + fn(r.inT || 0) + ' + 缓存 ' + fn(r.cacheT || 0) + ')\n' +
+        '思考: ' + fn(r.thT || 0) + ' tokens\n' +
+        '正文: ' + fn(r.outT || 0) + ' tokens\n' +
+        '缓存命中: ' + cacheStr + '\n' +
+        '单步费用: ' + costStr;
+
+      return '<tr data-tip="' + esc(tipText) + '">' +
+        '<td class="td-step">' + esc(stepStr) + '</td>' +
+        '<td class="td-model">' + modelStr + '</td>' +
+        '<td class="td-speed">' + esc(speedStr) + '</td>' +
+        '<td class="td-ttft">' + esc(ttftStr) + '</td>' +
+        '<td class="td-ctx">' + ctxThinkOut + '</td>' +
+        '<td class="' + cacheCls + '">' + esc(cacheStr) + '</td>' +
+        '<td class="td-cost">' + esc(costStr) + '</td>' +
+      '</tr>';
+    }).join('');
+
+    return '<div class="agy-card s12 agy-steps-card">' +
+      cardHead('list', '按步查看', totalSteps + ' 步 (最新在前)') +
+      '<div class="agy-steps-wrap agy-scroll">' +
+        '<table class="agy-steps-tbl">' +
+          '<thead><tr>' +
+            '<th>步序</th>' +
+            '<th>模型</th>' +
+            '<th>速度</th>' +
+            '<th>首字</th>' +
+            '<th>上下文/思考/正文</th>' +
+            '<th>缓存</th>' +
+            '<th>费用</th>' +
+          '</tr></thead>' +
+          '<tbody>' + rows + '</tbody>' +
+        '</table>' +
+      '</div>' +
+      '<div class="agy-ft">共 ' + totalSteps + ' 步 · 悬停查看单步输入/思考/生成详细构成</div>' +
     '</div>';
   }
 
@@ -1867,13 +1953,13 @@ body.theme-dark .agy-cmd-tag,body[class*="theme-dark"] .agy-cmd-tag{background:r
     const body =
       '<div class="agy-sd-sec">当前会话 · <span data-notr>' + esc(sessName(sess)) + '</span></div>' +
       cardContext(sess) +
+      cardSteps(sess) +
       cardContextEvents(sess) +
       cardFileActivity(sess) +
       sec('更多维度') +
       cardModels(f) +
       cardFileTypes(f) +
-      cardHourly(f) +
-      cardExec(f);
+      cardHourly(f);
 
     return head + kpis + body;
   }
@@ -1962,6 +2048,7 @@ body.theme-dark .agy-cmd-tag,body[class*="theme-dark"] .agy-cmd-tag{background:r
       (sess.tokens && sess.tokens.total) || 0, (sess.tokens && sess.tokens.requests) || 0, sess.steps || 0,
       sess.toolTotal || 0, Math.round(sess.activeSeconds || 0), (sess.context && sess.context.used) || 0, sess.title || '',
       sess.contextEventsHash || sess.contextEventCount || 0,
+      (sess.stepRecords && sess.stepRecords.length) || 0,
     ].join(',') : 'none');
 
     const host = document.getElementById(SIDE_ID);
@@ -2059,13 +2146,20 @@ body.theme-dark .agy-cmd-tag,body[class*="theme-dark"] .agy-cmd-tag{background:r
   }
 
   function mountMenuItem() {
-    if (document.getElementById(ITEM_ID)) return true;
     const nav = document.querySelector('[data-testid="sidebar-navigation-items"]');
     if (!nav) return false;
     let anchor = nav.querySelector('a[href="/customizations"]');
     if (!anchor) {
       anchor = Array.prototype.find.call(nav.querySelectorAll('a,button'), (el) => /customizations/i.test(el.textContent || ''));
     }
+    const existing = document.getElementById(ITEM_ID);
+    if (existing) {
+      if (anchor && anchor.parentElement === nav && existing.previousElementSibling !== anchor) {
+        anchor.insertAdjacentElement('afterend', existing);
+      }
+      return !!anchor;
+    }
+    if (!anchor && nav.children.length === 0) return false;
     const item = document.createElement('button');
     item.id = ITEM_ID;
     item.className = anchor ? anchor.className :
@@ -2077,7 +2171,7 @@ body.theme-dark .agy-cmd-tag,body[class*="theme-dark"] .agy-cmd-tag{background:r
     item.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); open(); });
     if (anchor && anchor.parentElement === nav) anchor.insertAdjacentElement('afterend', item);
     else nav.appendChild(item);
-    return true;
+    return !!anchor;
   }
 
   /* ==========================================================================
@@ -2102,33 +2196,45 @@ body.theme-dark .agy-cmd-tag,body[class*="theme-dark"] .agy-cmd-tag{background:r
   const timers = [];
   let tries = 0;
   timers.push(setInterval(() => { tries++; if (mountMenuItem() || tries > 40) clearInterval(timers[0]); }, 400));
+  timers.push(setInterval(() => {
+    if (!document.getElementById(ITEM_ID)) mountMenuItem();
+  }, 2000));
   mountMenuItem();
 
+  timers.push(setInterval(() => {
+    if (!document.getElementById(SIDE_ID) && document.querySelector('[data-testid="side-panel-new-tab-view"]') && currentConvId()) {
+      mountSideCard();
+    }
+  }, 1500));
+
   let sideTimer = null;
+  let menuTimer = null;
   const mo = new MutationObserver((mutations) => {
-    let checkMenu = false;
     let checkSide = false;
     for (const m of mutations) {
       if (m.type === 'childList') {
         for (const node of m.addedNodes) {
           if (node.nodeType === 1) {
-            if (!checkMenu && (node.matches?.('[data-testid="sidebar-navigation-items"]') || node.querySelector?.('[data-testid="sidebar-navigation-items"]'))) checkMenu = true;
-            if (!checkSide && (node.matches?.('[data-side-panel-body]') || node.querySelector?.('[data-side-panel-body]'))) checkSide = true;
+            if (!checkSide && (
+              node.matches?.('[data-side-panel-body], [data-testid="side-panel-new-tab-view"]') ||
+              node.querySelector?.('[data-side-panel-body], [data-testid="side-panel-new-tab-view"]')
+            )) checkSide = true;
           }
         }
         for (const node of m.removedNodes) {
           if (node.nodeType === 1) {
-            if (node.id === ITEM_ID || node.querySelector?.('#' + ITEM_ID)) checkMenu = true;
             if (node.id === SIDE_ID || node.querySelector?.('#' + SIDE_ID)) checkSide = true;
           }
         }
       }
-      if (checkMenu && checkSide) break;
+      if (checkSide) break;
     }
-    if (checkMenu && !document.getElementById(ITEM_ID)) mountMenuItem();
+    if (!document.getElementById(ITEM_ID) && !menuTimer) {
+      menuTimer = setTimeout(() => { menuTimer = null; mountMenuItem(); }, 120);
+    }
     if (checkSide) {
       if (sideTimer) return;
-      sideTimer = setTimeout(() => { sideTimer = null; mountSideCard(); }, 600);
+      sideTimer = setTimeout(() => { sideTimer = null; mountSideCard(); }, 200);
     }
   });
   mo.observe(document.body, { childList: true, subtree: true });
@@ -2140,7 +2246,7 @@ body.theme-dark .agy-cmd-tag,body[class*="theme-dark"] .agy-cmd-tag{background:r
       mountSideCard();
     }
   }, 700));
-  timers.push(setTimeout(mountSideCard, 600));
+  timers.push(setTimeout(mountSideCard, 200));
 
   window.__agyCtxDispose = function () {
     mo.disconnect();

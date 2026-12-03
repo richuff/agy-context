@@ -156,6 +156,7 @@ export function parseTranscript(filePath, options = {}) {
     truncations: [],    // [{step, fields, at}]
     contextEvents: [],   // 当前会话查询用的 transcript 文本事件
     contextEventCount: 0,
+    stepRecords: [],     // 按步查看明细（模型/速度/首字/token/缓存/费用）
     types: {},          // PLANNER_RESPONSE / GENERIC / ...
     statuses: {},
     execRecords: [],    // 命令执行明细
@@ -173,6 +174,7 @@ export function parseTranscript(filePath, options = {}) {
     return out;
   }
 
+  let prevStepMs = null;
   for (const raw of text.split(/\r?\n/)) {
     const line = raw.trim();
     if (!line) continue;
@@ -503,7 +505,13 @@ export function parseTranscript(filePath, options = {}) {
       }
     }
 
-    if (d.input_tokens == null && d.output_tokens == null) continue;
+    if (d.input_tokens == null && d.output_tokens == null) {
+      if (at) {
+        const ms = Date.parse(at);
+        if (Number.isFinite(ms)) prevStepMs = ms;
+      }
+      continue;
+    }
 
     const inT = Number(d.input_tokens) || 0;
     const cacheT = Number(d.cache_read_tokens) || 0;
@@ -519,6 +527,42 @@ export function parseTranscript(filePath, options = {}) {
 
     const m = d.model || d.model_name || d.modelName;
     if (typeof m === "string" && m) out.models[m] = (out.models[m] || 0) + 1;
+
+    const curMs = at ? Date.parse(at) : NaN;
+    let durSec = null;
+    if (Number.isFinite(curMs)) {
+      if (prevStepMs != null) {
+        const gap = (curMs - prevStepMs) / 1000;
+        if (gap > 0 && gap <= 300) durSec = Math.round(gap * 10) / 10;
+      }
+      prevStepMs = curMs;
+    }
+    const ttft = d.ttft_ms != null ? Math.round((Number(d.ttft_ms) / 1000) * 10) / 10 : durSec;
+    const speed = outT > 0 && durSec > 0 ? Math.round((outT / durSec) * 10) / 10 : null;
+    const ctxT = inT + cacheT;
+    const thT = Number(d.thinking_tokens) || (typeof d.thinking === "string" && d.thinking ? Math.round(d.thinking.length / 4) : 0);
+    const cachePct = ctxT > 0 ? (cacheT / ctxT) * 100 : 0;
+    const cost = (inT / 1e6) * PRICE.input + (outT / 1e6) * PRICE.output + (cacheT / 1e6) * PRICE.cache;
+    const shortModel = typeof m === "string" && m
+      ? m.replace(/-(hydrogen|helium|lithium|beryllium|boron|carbon|nitrogen|oxygen|fluorine|neon)(-(?:low|medium|high|xhigh))?$/i, (_, el) => "-" + el[0].toLowerCase())
+      : "Flash";
+
+    out.stepRecords.push({
+      step: d.step_index ?? null,
+      model: shortModel,
+      modelFull: typeof m === "string" ? m : "",
+      speed,
+      durSec,
+      ttft,
+      ctxT,
+      inT,
+      cacheT,
+      thT,
+      outT,
+      cachePct: Math.round(cachePct * 10) / 10,
+      cost,
+    });
+    if (out.stepRecords.length > 300) out.stepRecords.shift();
   }
 
   // 计算活跃时长 + 分类耗时（丢弃 > 5 分钟的间隔，视为空闲）

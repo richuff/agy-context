@@ -245,8 +245,7 @@ function readSettingsFile() {
       return JSON.parse(readFileSync(SETTINGS_FILE, "utf8")) || {};
     }
   } catch { /* ignore */ }
-  const isZh = (Intl.DateTimeFormat().resolvedOptions().locale || "").toLowerCase().startsWith("zh");
-  return { "agy-context:lang": isZh ? "zh" : "en" };
+  return { "agy-context:lang": "en" };
 }
 
 function writeSettingsFile(patch) {
@@ -312,7 +311,7 @@ function buildInjectionScript(b, payloadJson) {
 
 /* ---------------- 主循环 ---------------- */
 
-let pageSession = null;
+let pageSessions = new Map(); // targetId -> { id, url, isAgy, pushedHash, activeContextEvents, isPanelOpen }
 let currentCdp = null;
 let timer = null;
 let consecutiveFailures = 0;
@@ -323,15 +322,13 @@ function schedule(ms) {
   timer = setTimeout(tick, ms);
 }
 
-async function findPage(cdp, port) {
+async function findCandidatePages(port) {
   const targets = await fetchJson("http://127.0.0.1:" + port + "/json/list");
-  return (
-    targets.find(
-      (t) =>
-        t.type === "page" &&
-        typeof t.url === "string" &&
-        /^https?:\/\/(127\.0\.0\.1|localhost):\d+\//.test(t.url)
-    ) || null
+  return targets.filter(
+    (t) =>
+      t.type === "page" &&
+      typeof t.url === "string" &&
+      /^https?:\/\/(127\.0\.0\.1|localhost):\d+\//.test(t.url)
   );
 }
 
@@ -341,10 +338,32 @@ async function evalIn(cdp, sessionId, expression) {
   return r?.result?.value;
 }
 
-let pushedHash = "";
-let activeContextEvents = { id: "", fingerprint: "", events: [], fileChanges: [] };
+const sessionDetailCache = new Map(); // id -> { fingerprint, events, fileChanges, stepRecords }
 
-async function pagePayload(cdp, sessionId) {
+async function getSessionDetail(convId, eventLimit = 150, stepLimit = 300) {
+  if (!convId || !appDirCache) return null;
+  const transcript = path.join(appDirCache, "brain", convId, ".system_generated", "logs", "transcript.jsonl");
+  try {
+    const st = statSync(transcript);
+    const fingerprint = st.mtimeMs + ":" + st.size;
+    const cached = sessionDetailCache.get(convId);
+    if (cached && cached.fingerprint === fingerprint) return cached;
+    const mod = await getStatsMod();
+    const parsed = mod.parseTranscript(transcript, { captureContextEvents: true, captureFileChanges: true });
+    const entry = {
+      fingerprint,
+      events: (parsed.contextEvents || []).slice(-eventLimit),
+      fileChanges: (parsed.fileOps || []).filter((op) => op.op === "write" || op.op === "edit"),
+      stepRecords: (parsed.stepRecords || []).slice(-stepLimit),
+    };
+    sessionDetailCache.set(convId, entry);
+    return entry;
+  } catch {
+    return null;
+  }
+}
+
+async function pagePayload(cdp, sessionId, state) {
   const payload = JSON.parse(stats.json);
   let conversationId = "";
   try {
@@ -354,27 +373,35 @@ async function pagePayload(cdp, sessionId) {
   } catch { /* 页面路由读取失败时只推送聚合统计 */ }
 
   let eventFingerprint = "";
-  const session = (payload.sessions || []).find((s) => String(s.id) === conversationId);
+  const sessions = payload.sessions || [];
+  const session = sessions.find((s) => String(s.id) === conversationId);
   if (conversationId && session && appDirCache) {
-    const transcript = path.join(appDirCache, "brain", conversationId, ".system_generated", "logs", "transcript.jsonl");
-    try {
-      const st = statSync(transcript);
-      eventFingerprint = st.mtimeMs + ":" + st.size;
-      if (activeContextEvents.id !== conversationId || activeContextEvents.fingerprint !== eventFingerprint) {
-        const mod = await getStatsMod();
-        const parsed = mod.parseTranscript(transcript, { captureContextEvents: true, captureFileChanges: true });
-        activeContextEvents = {
-          id: conversationId,
-          fingerprint: eventFingerprint,
-          events: parsed.contextEvents || [],
-          fileChanges: (parsed.fileOps || []).filter((op) => op.op === "write" || op.op === "edit"),
-        };
-      }
-      session.contextEvents = activeContextEvents.events;
-      session.contextEventCount = activeContextEvents.events.length;
-      session.contextEventsHash = eventFingerprint;
-      session.fileChanges = activeContextEvents.fileChanges;
-    } catch { /* transcript may be temporarily unavailable while Antigravity writes it */ }
+    const detail = await getSessionDetail(conversationId, 150, 300);
+    if (detail) {
+      eventFingerprint = detail.fingerprint;
+      state.activeContextEvents = { id: conversationId, ...detail };
+      session.contextEvents = detail.events;
+      session.contextEventCount = detail.events.length;
+      session.contextEventsHash = detail.fingerprint;
+      session.fileChanges = detail.fileChanges;
+      session.stepRecords = detail.stepRecords;
+    }
+  }
+
+  // 为最近 10 个会话也补齐轻量明细，避免在总览弹窗切换会话时 By Step / Context Events 为空
+  let recentCount = 0;
+  for (const s of sessions) {
+    if (recentCount >= 10) break;
+    if (!s || !s.id || String(s.id) === conversationId) continue;
+    recentCount++;
+    const detail = await getSessionDetail(String(s.id), 60, 100);
+    if (detail) {
+      s.contextEvents = detail.events;
+      s.contextEventCount = detail.events.length;
+      s.contextEventsHash = detail.fingerprint;
+      s.fileChanges = detail.fileChanges;
+      s.stepRecords = detail.stepRecords;
+    }
   }
 
   const hash = createHash("sha1")
@@ -384,16 +411,15 @@ async function pagePayload(cdp, sessionId) {
   return { json: JSON.stringify(payload).replace(/</g, "\\u003c"), hash };
 }
 
-async function sync(cdp, sessionId) {
-  const changed = await refreshStats();
+async function sync(cdp, sessionId, state, changed) {
   if (!stats.data) return;
-  const payload = await pagePayload(cdp, sessionId);
+  const payload = await pagePayload(cdp, sessionId, state);
   const b = readBuild();
   // 页面里当前的构建版本 + 数据版本 + 前端待持久化设置 + 浮层是否打开
   const probe = await evalIn(cdp, sessionId,
     "JSON.stringify([window.__agyCtxBuild||'', window.__agyCtxDataHash||'', window.__agyPendingSettings||null, !!document.querySelector('#__agy_ctx_mask__.on')])");
   const [pageBuild, pageHash, pendingSettings, openState] = JSON.parse(probe || '["","",null,false]');
-  isPanelOpen = Boolean(openState);
+  state.isPanelOpen = Boolean(openState);
 
   if (pendingSettings && typeof pendingSettings === "object") {
     writeSettingsFile(pendingSettings);
@@ -403,12 +429,12 @@ async function sync(cdp, sessionId) {
   if (pageBuild !== b.hash) {
     const v = await evalIn(cdp, sessionId, buildInjectionScript(b, payload.json));
     LOG("inject:", v, "build", b.hash);
-    pushedHash = payload.hash;
+    state.pushedHash = payload.hash;
     return;
   }
-  if (pageHash !== payload.hash || (changed && pushedHash !== payload.hash)) {
+  if (pageHash !== payload.hash || (changed && state.pushedHash !== payload.hash)) {
     await evalIn(cdp, sessionId, "window.__agyCtxUpdate && window.__agyCtxUpdate(" + payload.json + ")");
-    pushedHash = payload.hash;
+    state.pushedHash = payload.hash;
   }
 }
 
@@ -425,29 +451,78 @@ async function tick() {
       const v = await fetchJson("http://127.0.0.1:" + port + "/json/version");
       currentCdp = new Cdp(v.webSocketDebuggerUrl);
       await currentCdp.connect();
+      pageSessions.clear();
       LOG("CDP connected, port", port);
       consecutiveFailures = 0;
     }
 
-    const page = await findPage(currentCdp, port);
-    if (!page) {
+    const candidates = await findCandidatePages(port);
+    const candidateIds = new Set(candidates.map((t) => t.id));
+    for (const tid of pageSessions.keys()) {
+      if (!candidateIds.has(tid)) pageSessions.delete(tid);
+    }
+
+    const changed = await refreshStats();
+    let attachedAny = false;
+    let anyOpen = false;
+
+    for (const page of candidates) {
+      let state = pageSessions.get(page.id);
+      if (state && state.isAgy === false && state.url === page.url) continue;
+
+      if (!state || !state.id) {
+        const att = await currentCdp.send("Target.attachToTarget", { targetId: page.id, flatten: true });
+        state = {
+          id: att.sessionId,
+          url: page.url,
+          isAgy: null,
+          pushedHash: "",
+          activeContextEvents: { id: "", fingerprint: "", events: [], fileChanges: [] },
+          isPanelOpen: false,
+        };
+        pageSessions.set(page.id, state);
+      } else {
+        state.url = page.url;
+      }
+
+      try {
+        if (state.isAgy !== true) {
+          const isAgy = await evalIn(
+            currentCdp,
+            state.id,
+            "Boolean(document.querySelector('[data-testid=\"sidebar-navigation-items\"],[data-side-panel-body]'))"
+          );
+          if (!isAgy) {
+            state.isAgy = false;
+            try { await currentCdp.send("Target.detachFromTarget", { sessionId: state.id }); } catch { /* ignore */ }
+            state.id = null;
+            continue;
+          }
+          state.isAgy = true;
+          LOG("attached:", page.title || page.url);
+        }
+
+        attachedAny = true;
+        await sync(currentCdp, state.id, state, changed);
+        if (state.isPanelOpen) anyOpen = true;
+      } catch (e) {
+        LOG("target error:", page.title || page.id, e?.message || e);
+        pageSessions.delete(page.id);
+      }
+    }
+
+    isPanelOpen = anyOpen;
+    if (!attachedAny) {
       consecutiveFailures++;
       return schedule(Math.min(5000 + consecutiveFailures * 2000, 20000));
     }
-
-    if (!pageSession || pageSession.targetId !== page.id) {
-      const att = await currentCdp.send("Target.attachToTarget", { targetId: page.id, flatten: true });
-      pageSession = { id: att.sessionId, targetId: page.id };
-      LOG("attached:", page.title || page.url);
-    }
-
-    await sync(currentCdp, pageSession.id);
+    consecutiveFailures = 0;
   } catch (e) {
     LOG("cycle error:", e?.message || e);
     consecutiveFailures++;
     currentCdp?.close();
     currentCdp = null;
-    pageSession = null;
+    pageSessions.clear();
   }
   // 成功一轮后清零失败计数，面板未打开时降低轮询开销
   const baseDelay = isPanelOpen ? 10000 : 25000;
