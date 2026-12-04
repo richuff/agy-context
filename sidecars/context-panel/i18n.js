@@ -368,8 +368,26 @@
   var SIDE_KEY = 'agy-context:side';
   var MENU_KEY = 'agy-context:menu';
 
-  function readLS(k, def) { try { var v = localStorage.getItem(k); return v === null ? def : v; } catch (e) { return def; } }
-  function writeLS(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  function readLS(k, def) {
+    try {
+      if (window.__agySettings && window.__agySettings[k] != null) {
+        var sv = String(window.__agySettings[k]);
+        try { localStorage.setItem(k, sv); } catch (e) {}
+        return sv;
+      }
+    } catch (e) {}
+    try { var v = localStorage.getItem(k); return v === null ? def : v; } catch (e) { return def; }
+  }
+  function writeLS(k, v) {
+    var sv = String(v);
+    try { localStorage.setItem(k, sv); } catch (e) {}
+    try {
+      window.__agySettings = window.__agySettings || {};
+      window.__agySettings[k] = sv;
+      window.__agyPendingSettings = window.__agyPendingSettings || {};
+      window.__agyPendingSettings[k] = sv;
+    } catch (e) {}
+  }
 
   var lang = readLS(LANG_KEY, 'en');                 // 默认英文
   if (lang !== 'zh' && lang !== 'en') lang = 'en';
@@ -550,6 +568,7 @@
         '<label class="agy-set-sw"><input type="checkbox" data-i="menu"' + (showMenu ? ' checked' : '') + '><span></span></label></div>' +
       '<button class="agy-set-reset" data-i="reset">恢复默认</button>';
     box.appendChild(d);
+    if (lang === 'en') translateTree(d);
 
     d.addEventListener('click', function (e) {
       e.stopPropagation();
@@ -589,11 +608,21 @@
   /* ---------------- 应用 ---------------- */
   function apply() { window.__agyI18n.apply(); }
   function syncSeg() {
-    // 同步语言按钮高亮
-    var seg = document.querySelector('.agy-set-i18n [data-i="lang"]');
+    // 同步外观与行为控件状态（语言、缩放、开关）
+    var wrap = document.querySelector('.agy-set-i18n');
+    if (!wrap) return;
+    var seg = wrap.querySelector('[data-i="lang"]');
     if (seg) seg.querySelectorAll('button').forEach(function (b) {
       b.classList.toggle('on', b.getAttribute('data-v') === lang);
     });
+    var zseg = wrap.querySelector('[data-i="zoom"]');
+    if (zseg) zseg.querySelectorAll('button').forEach(function (b) {
+      b.classList.toggle('on', b.getAttribute('data-v') === zoom);
+    });
+    var sideCb = wrap.querySelector('[data-i="side"]');
+    if (sideCb) sideCb.checked = !!showSide;
+    var menuCb = wrap.querySelector('[data-i="menu"]');
+    if (menuCb) menuCb.checked = !!showMenu;
   }
 
   /* ---------------- 同步翻译（只观察插件自己的容器） ----------------
@@ -628,8 +657,8 @@
   function watchRoots() { eachRoot(watch); }
   function applyNow() {
     watchRoots();
-    if (lang === 'en') translateAll(); else restoreAll();
     injectControls();
+    if (lang === 'en') translateAll(); else restoreAll();
     mo.takeRecords();
   }
 
