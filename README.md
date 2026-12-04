@@ -1,6 +1,6 @@
 # agy-context
 
-> **🌐 [中文 / Chinese](./README_zh.md)**
+> **🌐 [中文 / Chinese](./README.zh-CN.md)**
 
 Local-only Antigravity session analytics — shows the current session's token usage, context window consumption, time breakdown, tool calls and file activity live in the side panel, plus a global overview dashboard.
 

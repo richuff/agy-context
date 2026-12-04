@@ -23,7 +23,7 @@ if (Test-Path -LiteralPath $zip) {
 }
 
 New-Item -ItemType Directory -Path $stage | Out-Null
-Copy-Item -LiteralPath (Join-Path $repo 'plugin.json'), (Join-Path $repo 'README.md'), (Join-Path $repo 'README_zh.md'), (Join-Path $repo 'CHANGELOG.md'), (Join-Path $repo 'LICENSE') -Destination $stage
+Copy-Item -LiteralPath (Join-Path $repo 'plugin.json'), (Join-Path $repo 'README.md'), (Join-Path $repo 'README.zh-CN.md'), (Join-Path $repo 'CHANGELOG.md'), (Join-Path $repo 'LICENSE') -Destination $stage
 foreach ($path in @('assets', 'sidecars', 'skills')) {
   Copy-Item -LiteralPath (Join-Path $repo $path) -Destination $stage -Recurse
 }
