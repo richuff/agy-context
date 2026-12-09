@@ -1039,7 +1039,9 @@ body.theme-dark .agy-cmd-tag,body[class*="theme-dark"] .agy-cmd-tag{background:r
       : HEAT_METRIC === 'req' ? ((daily[k] && daily[k].requests) || 0) : (sessPerDay[k] || 0);
     const fmtV = (v) => HEAT_METRIC === 'tokens' ? fn(v) + ' tok' : HEAT_METRIC === 'req' ? v + ' 轮' : v + ' 个会话';
 
-    const allKeys = Object.keys(Object.assign({}, daily, sessPerDay, d.heatmap || {})).sort();
+    const allKeys = Object.keys(Object.assign({}, daily, sessPerDay, d.heatmap || {}))
+      .filter((k) => /^\d{4}-\d{2}-\d{2}$/.test(k) && parseDay(k) >= Date.UTC(2000, 0, 1))
+      .sort();
     const todayT = parseDay(dkey(Date.now()));
     const monThis = todayT - wdIdx(todayT) * DAY;
     let W = 16;
@@ -1083,12 +1085,19 @@ body.theme-dark .agy-cmd-tag,body[class*="theme-dark"] .agy-cmd-tag{background:r
     }
     const rows = WD.map((w, r) => '<div class="agy-hw" style="grid-row:' + (r + 2) + ';grid-column:1">' + w + '</div>').join('');
 
-    // 活跃天数 / 最长连续
-    let active = 0, streak = 0, best = 0;
-    const span = allKeys.length ? Math.round((todayT - parseDay(allKeys[0])) / DAY) + 1 : 0;
-    for (let i = 0; i < span; i++) {
-      const k = dkey(parseDay(allKeys[0]) + i * DAY);
-      if (valOf(k) > 0) { active++; streak++; best = Math.max(best, streak); } else streak = 0;
+    // 活跃天数 / 最长连续：只遍历实际有记录的日期，避免异常时间戳（如 0001-01-01）
+    // 让历史跨度循环放大到数十万次，导致打开总览卡顿数秒
+    let active = 0, streak = 0, best = 0, prevDay = null;
+    const activeDays = allKeys
+      .map((k) => ({ k, n: Math.round(parseDay(k) / DAY) }))
+      .filter((x) => Number.isFinite(x.n) && valOf(x.k) > 0)
+      .sort((a, b) => a.n - b.n);
+    for (const day of activeDays) {
+      active++;
+      if (prevDay !== null && day.n === prevDay + 1) streak++;
+      else streak = 1;
+      best = Math.max(best, streak);
+      prevDay = day.n;
     }
 
     return '<div class="agy-card s3">' +
@@ -1550,10 +1559,9 @@ body.theme-dark .agy-cmd-tag,body[class*="theme-dark"] .agy-cmd-tag{background:r
   }
 
   let SLIMIT = 24;
-  function renderSessions() {
+  function renderSessions(f = filtered()) {
     const host = bodyEl.querySelector('[data-sesscard]');
     if (!host) return;
-    const f = filtered();
     const all = f.sessions;
     const kids = {};
     for (const s of all) if (s.isSubagent && s.parent) (kids[s.parent] = kids[s.parent] || []).push(s);
@@ -1736,22 +1744,40 @@ body.theme-dark .agy-cmd-tag,body[class*="theme-dark"] .agy-cmd-tag{background:r
   const bodyEl = root.querySelector('[data-body]');
   const rangeEl = root.querySelector('[data-range]');
 
-  function render() {
+  let overviewReady = false;
+  let overviewHash = '';
+  let renderSeq = 0;
+
+  function render(deferSessions = false) {
     const d = DATA;
     if (!d || d.error) {
       bodyEl.innerHTML = '<div class="agy-err">' + esc((d && d.error) || '无数据') + (d && d.detail ? '<br><small>' + esc(d.detail) + '</small>' : '') + '</div>';
+      overviewReady = true;
+      overviewHash = (d && d.dataHash) || 'error';
       return;
     }
     const st = bodyEl.scrollTop;
     const f = filtered();
+    const version = ++renderSeq;
+    overviewReady = false;
 
     bodyEl.innerHTML =
       cardKpis(f) + cardDaily(f) +
       cardToken(f) + cardTime(f) +
-      cardHeat(f) + cardSkills(f) + cardTools(f) + cardProgs(f) +
-      cardSessionsShell(f);
-    renderSessions();
-    bodyEl.scrollTop = st;
+      cardHeat(f) + cardSkills(f) + cardTools(f) + cardProgs(f);
+
+    const appendSessions = () => {
+      if (version !== renderSeq) return;
+      bodyEl.insertAdjacentHTML('beforeend', cardSessionsShell(f));
+      renderSessions(f);
+      if (!deferSessions) bodyEl.scrollTop = st;
+      overviewReady = true;
+      overviewHash = d.dataHash || '';
+    };
+
+    // 首屏先绘制上半部分，会话网格放到下一帧，避免一次长任务卡住打开动画
+    if (deferSessions) requestAnimationFrame(appendSessions);
+    else appendSessions();
   }
 
   function rerenderExec() {
@@ -1814,8 +1840,11 @@ body.theme-dark .agy-cmd-tag,body[class*="theme-dark"] .agy-cmd-tag{background:r
   });
 
   function open() {
-    render();
+    const hash = DATA && DATA.dataHash;
+    const stale = !overviewReady || !!(hash && hash !== overviewHash);
     mask.classList.add('on');
+    // 数据未变化时直接复用已渲染的 DOM，避免每次点开都重建整棵总览树
+    if (stale) requestAnimationFrame(() => render(true));
     requestAnimationFrame(() => { bodyEl.scrollTop = 0; });
   }
   function close() {
