@@ -219,13 +219,13 @@
 
 /* ---------- 浮层 ---------- */
 #${ROOT_ID}{position:fixed;inset:0;pointer-events:none;z-index:2147483000}
-.agy-mask{position:absolute;inset:0;pointer-events:auto;display:none;background:rgba(20,22,28,.34);
-  backdrop-filter:blur(3px);align-items:center;justify-content:center;padding:18px}
+.agy-mask{position:absolute;inset:0;pointer-events:auto;display:none;background:rgba(20,22,28,.42);
+  align-items:center;justify-content:center;padding:18px}
 .agy-mask.on{display:flex;animation:agyF .14s ease}
 @keyframes agyF{from{opacity:0}to{opacity:1}}
 .agy-box{width:1360px;max-width:94vw;height:90vh;display:flex;flex-direction:column;background:var(--c-page);
   border-radius:16px;border:1px solid var(--c-line);box-shadow:0 30px 80px rgba(16,18,24,.28),0 2px 8px rgba(16,18,24,.06);
-  animation:agyP .2s cubic-bezier(.2,.9,.3,1.1);overflow:hidden}
+  animation:agyP .2s cubic-bezier(.2,.9,.3,1.1);overflow:hidden;will-change:transform,opacity}
 @keyframes agyP{from{opacity:0;transform:translateY(10px) scale(.985)}to{opacity:1;transform:none}}
 .agy-hd{display:flex;align-items:center;justify-content:space-between;padding:12px 18px;background:var(--c-card);
   border-bottom:1px solid var(--c-line);flex:0 0 auto;gap:12px}
@@ -1844,7 +1844,8 @@ body.theme-dark .agy-cmd-tag,body[class*="theme-dark"] .agy-cmd-tag{background:r
     const stale = !overviewReady || !!(hash && hash !== overviewHash);
     mask.classList.add('on');
     // 数据未变化时直接复用已渲染的 DOM，避免每次点开都重建整棵总览树
-    if (stale) requestAnimationFrame(() => render(true));
+    // 双 rAF 保证弹窗外壳先完成一帧绘制，重渲染不会再挡住首帧
+    if (stale) requestAnimationFrame(() => requestAnimationFrame(() => render(true)));
     requestAnimationFrame(() => { bodyEl.scrollTop = 0; });
   }
   function close() {
