@@ -607,12 +607,12 @@
 #${SIDE_ID} .agy-dnw{gap:10px}
 #${SIDE_ID} .agy-dn-v{font-size:12px}
 #${SIDE_ID} .agy-dn-l{font-size:8.5px}
-#${SIDE_ID} .agy-leggrid{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(130px,1fr))!important;gap:2px!important;width:100%!important;box-sizing:border-box!important}
+#${SIDE_ID} .agy-leggrid{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(210px,1fr))!important;gap:3px 10px!important;width:100%!important;box-sizing:border-box!important}
 #${SIDE_ID} .agy-leg{padding:3px 6px!important;gap:6px!important;align-items:center!important;min-width:0!important;box-sizing:border-box!important}
 #${SIDE_ID} .agy-leg-d{width:7px;height:7px;flex-basis:7px;margin-top:0}
 #${SIDE_ID} .agy-leg-m{display:flex;align-items:center;gap:6px;min-width:0;flex:1}
-#${SIDE_ID} .agy-leg-r{flex:1;min-width:0}
-#${SIDE_ID} .agy-leg-n{font-size:10.5px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+#${SIDE_ID} .agy-leg-r{flex:1;min-width:0;display:flex;align-items:center;justify-content:space-between;gap:4px}
+#${SIDE_ID} .agy-leg-n{font-size:10.5px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;min-width:0}
 #${SIDE_ID} .agy-leg-p{font-size:10px;font-weight:600;flex:0 0 38px;text-align:right}
 #${SIDE_ID} .agy-leg-v{font-size:9.5px;flex:0 0 auto;white-space:nowrap}
 #${SIDE_ID} .agy-big-v{font-size:17px}
@@ -851,7 +851,7 @@ body.theme-dark .agy-cmd-tag,body[class*="theme-dark"] .agy-cmd-tag{background:r
     // parts: [{name,value,color}]
     const legend = parts.map((p, i) => {
       const pp = pctStr(p.value, used);
-      return '<div class="agy-leg" data-i="' + i + '">' +
+      return '<div class="agy-leg" data-i="' + i + '" data-tip="' + esc('[' + p.color + '] ' + p.name + '\n≈' + fn(p.value) + ' tok · ' + pp + '%') + '">' +
         '<span class="agy-leg-d" style="background:' + p.color + '"></span>' +
         '<div class="agy-leg-m"><div class="agy-leg-r"><span class="agy-leg-n">' + esc(p.name) + '</span>' +
         '<span class="agy-leg-p">' + pp + '%</span></div><div class="agy-leg-v">≈' + fn(p.value) + ' tok</div></div></div>';
