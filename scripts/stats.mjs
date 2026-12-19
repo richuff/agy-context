@@ -131,6 +131,7 @@ export function parseTranscript(filePath, options = {}) {
     cacheReadTokens: 0,
     outputTokens: 0,
     models: {},
+    modelLastAt: {},
     toolCalls: {},
     commands: {},
     skills: {},
@@ -526,7 +527,10 @@ export function parseTranscript(filePath, options = {}) {
     out.events.push({ at, in: inT, cache: cacheT, out: outT });
 
     const m = d.model || d.model_name || d.modelName;
-    if (typeof m === "string" && m) out.models[m] = (out.models[m] || 0) + 1;
+    if (typeof m === "string" && m) {
+      out.models[m] = (out.models[m] || 0) + 1;
+      if (at && (!out.modelLastAt[m] || at > out.modelLastAt[m])) out.modelLastAt[m] = at;
+    }
 
     const curMs = at ? Date.parse(at) : NaN;
     let durSec = null;
@@ -800,7 +804,7 @@ function extOf(p) {
 
 function normalizeModel(m) {
   if (typeof m !== "string" || !m) return null;
-  return m.replace(/-n$/, "").replace(/-tiered$/, "").replace(/-thinking$/, " (thinking)");
+  return m.replace(/-n$/, "").replace(/-tiered(?=-|$)/g, "").replace(/-thinking$/, " (thinking)");
 }
 
 function parseWorkspace(raw) {
@@ -1011,9 +1015,16 @@ export async function collectAll(appDir, opts = {}) {
         sess.startAt = t.firstAt;
         sess.endAt = t.lastAt;
 
+        sess.modelLastAt = sess.modelLastAt || {};
         for (const [m, c] of Object.entries(t.models)) {
           const nm = normalizeModel(m);
-          if (nm) sess.models[nm] = (sess.models[nm] || 0) + c;
+          if (nm) {
+            sess.models[nm] = (sess.models[nm] || 0) + c;
+            const last = t.modelLastAt && t.modelLastAt[m];
+            if (last && (!sess.modelLastAt[nm] || last > sess.modelLastAt[nm])) {
+              sess.modelLastAt[nm] = last;
+            }
+          }
         }
 
         for (const [nm, c] of Object.entries(t.toolCalls)) {
@@ -1111,8 +1122,11 @@ export async function collectAll(appDir, opts = {}) {
       for (const [c, cnt] of Object.entries(dbInfo.commands)) {
         sess.commands[c] = (sess.commands[c] || 0) + cnt;
       }
-      for (const [nm, cnt] of Object.entries(dbInfo.models)) {
-        sess.models[nm] = (sess.models[nm] || 0) + cnt;
+      // 仅当 transcript 未记录任何真实模型时，才用 DB protobuf 正则结果兜底（避免把正文里的文件名/模型提及混入统计）
+      if (Object.keys(sess.models).length === 0) {
+        for (const [nm, cnt] of Object.entries(dbInfo.models)) {
+          sess.models[nm] = (sess.models[nm] || 0) + cnt;
+        }
       }
       for (const [tName, cnt] of Object.entries(dbInfo.toolCalls)) {
         sess.toolCalls[tName] = (sess.toolCalls[tName] || 0) + cnt;

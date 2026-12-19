@@ -19,6 +19,7 @@
   const ROOT_ID = '__agy_ctx_root_v3__';
   const ITEM_ID = '__agy_ctx_item_v3__';
   const SIDE_ID = '__agy_ctx_side_v3__';
+  const HOME_ID = '__agy_ctx_home_v3__';
   const TIP_ID = '__agy_ctx_tip_v3__';
   const STYLE_ID = '__agy_ctx_style_v3__';
 
@@ -45,6 +46,8 @@
   // 使用新 key，让此前持久化的“默认折叠”状态不会继续隐藏卡片内容。
   const SIDE_COLLAPSE_KEY = 'agy-context:side-collapsed-v2';
   let sideCollapsed = false;
+  const HOME_COLLAPSE_KEY = 'agy-context:home-collapsed-v1';
+  let homeCollapsed = false;
 
   /* ==========================================================================
      工具函数与跨端口持久化
@@ -559,16 +562,18 @@
 #${TIP_ID} b{display:block;font-weight:650;color:#fff;margin-bottom:2px}
 #${TIP_ID} .d{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:6px;vertical-align:0}
 
-/* ---------- 侧边面板 ---------- */
-#${SIDE_ID}{width:100%!important;max-width:36rem!important;box-sizing:border-box!important;min-width:0!important;align-self:stretch!important;margin:0 auto 14px!important;container-type:inline-size}
+/* ---------- 侧边面板（通透毛玻璃 + 宿主主题自适应） ---------- */
+#${SIDE_ID}{--c-card:color-mix(in srgb,var(--background,#fff) 24%,transparent);--c-soft:color-mix(in srgb,var(--background,#fff) 20%,transparent);--c-hover:color-mix(in srgb,var(--foreground,#15171c) 7%,transparent);--c-line:color-mix(in srgb,var(--foreground,#15171c) 10%,transparent);--c-track:color-mix(in srgb,var(--foreground,#15171c) 10%,transparent);--c-heat0:color-mix(in srgb,var(--foreground,#15171c) 10%,transparent);--c-fg:var(--foreground,#15171c);--c-fg2:color-mix(in srgb,var(--foreground,#15171c) 82%,transparent);--c-mut:color-mix(in srgb,var(--foreground,#15171c) 60%,transparent);--c-dim:color-mix(in srgb,var(--foreground,#15171c) 48%,transparent);width:100%!important;max-width:36rem!important;box-sizing:border-box!important;min-width:0!important;align-self:stretch!important;margin:0 auto 10px!important;flex:0 0 auto!important;container-type:inline-size}
 #${SIDE_ID} .agy-sd{width:100%!important;max-width:100%!important;box-sizing:border-box!important;min-width:0!important;display:flex!important;flex-direction:column!important;gap:9px!important}
 /* 折叠标题栏：默认只显示这一行，点击展开/收起完整内容 */
-#${SIDE_ID} .agy-sd-bar{display:flex!important;align-items:center!important;gap:7px!important;width:100%!important;max-width:100%!important;box-sizing:border-box!important;min-width:0!important;background:var(--c-card)!important;border:1px solid var(--c-line)!important;border-radius:9px!important;padding:8px 10px!important;font:inherit!important;font-size:11.5px!important;font-weight:650!important;color:var(--c-fg)!important;text-align:left!important;cursor:pointer!important;transition:border-color .12s,background .12s!important}
+#${SIDE_ID} .agy-sd-bar{display:flex!important;align-items:center!important;gap:7px!important;width:100%!important;max-width:100%!important;box-sizing:border-box!important;min-width:0!important;background:color-mix(in srgb,var(--background,#fff) 28%,transparent)!important;backdrop-filter:blur(10px)!important;-webkit-backdrop-filter:blur(10px)!important;border:1px solid var(--c-line)!important;border-radius:9px!important;padding:8px 10px!important;font:inherit!important;font-size:11.5px!important;font-weight:650!important;color:var(--c-fg)!important;text-align:left!important;cursor:pointer!important;transition:border-color .12s,background .12s!important}
 #${SIDE_ID} .agy-sd-bar:hover{border-color:#93b4f6!important;color:var(--c-accent)!important}
 #${SIDE_ID} .agy-sd-caret{flex:0 0 auto!important;font-size:10px!important;color:var(--c-mut)!important;transition:transform .15s!important;display:inline-block!important}
 #${SIDE_ID} .agy-sd-bar.open .agy-sd-caret{transform:rotate(90deg)!important}
 #${SIDE_ID} .agy-sd-bar-t{flex:1 1 auto!important;min-width:0!important;overflow:hidden!important;text-overflow:ellipsis!important;white-space:nowrap!important}
-#${SIDE_ID} .agy-sd-body{width:100%!important;max-width:100%!important;box-sizing:border-box!important;min-width:0!important;min-height:0!important;height:auto!important;max-height:calc(100dvh - 180px)!important;flex:0 1 auto!important;display:flex!important;flex-direction:column!important;gap:9px!important;overflow-y:auto!important;overflow-x:hidden!important;overscroll-behavior-y:contain!important;scrollbar-width:thin!important;padding-right:2px!important}
+#${SIDE_ID} .agy-sd-body{width:100%!important;max-width:100%!important;box-sizing:border-box!important;min-width:0!important;min-height:0!important;height:auto!important;max-height:80dvh!important;flex:0 1 auto!important;display:flex!important;flex-direction:column!important;gap:9px!important;overflow-y:auto!important;overflow-x:hidden!important;overscroll-behavior-y:contain!important;scrollbar-width:none!important;-ms-overflow-style:none!important;padding-right:0!important}
+#${SIDE_ID} .agy-sd-body::-webkit-scrollbar,#${SIDE_ID} .agy-scroll::-webkit-scrollbar,#${SIDE_ID} .agy-list::-webkit-scrollbar,#${SIDE_ID} .agy-steps-wrap::-webkit-scrollbar,#${SIDE_ID} .agy-fa-list::-webkit-scrollbar,#${SIDE_ID} .agy-fa-detail::-webkit-scrollbar,#${SIDE_ID} .agy-cmd-list::-webkit-scrollbar{display:none!important;width:0!important;height:0!important}
+#${SIDE_ID} .agy-scroll,#${SIDE_ID} .agy-list,#${SIDE_ID} .agy-steps-wrap,#${SIDE_ID} .agy-fa-list,#${SIDE_ID} .agy-fa-detail,#${SIDE_ID} .agy-cmd-list{scrollbar-width:none!important;-ms-overflow-style:none!important}
 #${SIDE_ID} .agy-sd-body.collapsed{display:none!important}
 #${SIDE_ID} .agy-sd-content{width:100%!important;max-width:100%!important;box-sizing:border-box!important;min-width:0!important;min-height:max-content!important;flex:0 0 auto!important;display:flex!important;flex-direction:column!important;gap:9px!important}
 
@@ -592,13 +597,13 @@
   #${SIDE_ID} .agy-sd-kpis{grid-template-columns:1fr!important}
 }
 
-#${SIDE_ID} .agy-sd-k{background:var(--c-soft)!important;border:1px solid transparent!important;border-radius:9px!important;padding:8px 10px!important;cursor:default!important;transition:all .15s!important;box-sizing:border-box!important;min-width:0!important;overflow:hidden!important}
-#${SIDE_ID} .agy-sd-k:hover{background:var(--c-card)!important;border-color:var(--c-line)!important;box-shadow:0 4px 14px rgba(16,18,24,.07)!important;transform:translateY(-1px)!important}
+#${SIDE_ID} .agy-sd-k{background:color-mix(in srgb,var(--background,#fff) 26%,transparent)!important;backdrop-filter:blur(10px)!important;-webkit-backdrop-filter:blur(10px)!important;border:1px solid var(--c-line)!important;border-radius:9px!important;padding:8px 10px!important;cursor:default!important;transition:all .15s!important;box-sizing:border-box!important;min-width:0!important;overflow:hidden!important}
+#${SIDE_ID} .agy-sd-k:hover{background:color-mix(in srgb,var(--background,#fff) 44%,transparent)!important;border-color:color-mix(in srgb,var(--foreground,#15171c) 18%,transparent)!important;box-shadow:0 4px 14px rgba(16,18,24,.06)!important;transform:translateY(-1px)!important}
 #${SIDE_ID} .agy-sd-kv{font-size:16px!important;font-weight:720!important;letter-spacing:-.4px!important;line-height:1.2!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important}
 #${SIDE_ID} .agy-sd-kv.acc{background:linear-gradient(135deg,#3b82f6,#8b5cf6)!important;-webkit-background-clip:text!important;background-clip:text!important;-webkit-text-fill-color:transparent!important}
 #${SIDE_ID} .agy-sd-kl{font-size:10px!important;color:var(--c-mut)!important;margin-top:1px!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important}
 #${SIDE_ID} .agy-sd-kd{font-size:9.5px!important;color:var(--c-dim)!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important}
-#${SIDE_ID} .agy-sd-card{background:var(--c-card)!important;border:1px solid var(--c-line)!important;border-radius:10px!important;padding:10px 11px!important;width:100%!important;max-width:100%!important;box-sizing:border-box!important}
+#${SIDE_ID} .agy-sd-card{background:var(--c-card)!important;backdrop-filter:blur(10px)!important;-webkit-backdrop-filter:blur(10px)!important;border:1px solid var(--c-line)!important;border-radius:10px!important;padding:10px 11px!important;width:100%!important;max-width:100%!important;box-sizing:border-box!important;box-shadow:none!important}
 #${SIDE_ID} .agy-sd-ch{display:flex!important;align-items:center!important;justify-content:space-between!important;margin-bottom:8px!important}
 #${SIDE_ID} .agy-sd-ct{font-size:11.5px!important;font-weight:650!important;display:flex!important;align-items:center!gap:5px!important}
 #${SIDE_ID} .agy-sd-ct .agy-ic{width:13px!important;height:13px!important;flex-basis:13px!important;color:var(--c-mut)!important}
@@ -622,7 +627,12 @@
 #${SIDE_ID} .agy-stk{height:8px;margin-bottom:6px;width:100%!important;box-sizing:border-box!important}
 #${SIDE_ID} .agy-sd-leg2{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:0 6px}
 /* ---- 侧边面板：卡片与列表自适应 ---- */
-#${SIDE_ID} .agy-card{grid-column:1/-1!important;padding:10px 11px!important;border-radius:9px!important;width:100%!important;max-width:100%!important;box-sizing:border-box!important;min-width:0!important;overflow:hidden!important}
+#${SIDE_ID} .agy-card{grid-column:1/-1!important;padding:10px 11px!important;border-radius:10px!important;width:100%!important;max-width:100%!important;box-sizing:border-box!important;min-width:0!important;overflow:hidden!important;background:var(--c-card)!important;backdrop-filter:blur(10px)!important;-webkit-backdrop-filter:blur(10px)!important;border:1px solid var(--c-line)!important;box-shadow:none!important}
+#${SIDE_ID} select,#${SIDE_ID} input[type="text"],#${SIDE_ID} input[type="search"]{background:color-mix(in srgb,var(--background,#fff) 28%,transparent)!important;border:1px solid var(--c-line)!important;color:var(--c-fg)!important;backdrop-filter:blur(8px)!important;-webkit-backdrop-filter:blur(8px)!important}
+#${SIDE_ID} .agy-steps-wrap{background:transparent!important;border-color:var(--c-line)!important}
+#${SIDE_ID} .agy-steps-tbl thead th{background:color-mix(in srgb,var(--background,#fff) 55%,transparent)!important;backdrop-filter:blur(10px)!important;-webkit-backdrop-filter:blur(10px)!important}
+#${SIDE_ID} .agy-sd-btn{background:color-mix(in srgb,var(--background,#fff) 28%,transparent)!important;border-color:var(--c-line)!important;color:var(--c-fg2)!important;backdrop-filter:blur(8px)!important;-webkit-backdrop-filter:blur(8px)!important}
+#${SIDE_ID} .agy-sd-btn:hover{background:color-mix(in srgb,var(--background,#fff) 48%,transparent)!important}
 #${SIDE_ID} .agy-card-h{margin-bottom:8px;gap:6px}
 #${SIDE_ID} .agy-card-t{font-size:10.5px}
 #${SIDE_ID} .agy-card-x{font-size:9px}
@@ -646,6 +656,34 @@
 #${SIDE_ID} .agy-sd-sec:first-child{margin-top:2px}
 #${SIDE_ID} .agy-sd-leg2 .agy-leg-v{display:none}
 #${SIDE_ID} .agy-rk{max-height:none;margin:0;padding:0;width:100%!important;box-sizing:border-box!important}
+/* ---- 新会话主页内嵌概览（无外框、无折叠条、主题自适应通透毛玻璃） ---- */
+#${HOME_ID}{--c-heat0:color-mix(in srgb,var(--foreground,var(--c-fg)) 10%,transparent);--c-card:var(--background,#fff);--c-fg:var(--foreground,#15171c);--c-mut:color-mix(in srgb,var(--foreground,#15171c) 62%,transparent);--c-dim:color-mix(in srgb,var(--foreground,#15171c) 50%,transparent);--c-line:color-mix(in srgb,var(--foreground,#15171c) 11%,transparent);width:min(740px,100%);margin:4px auto 0;box-sizing:border-box;flex-shrink:0;z-index:5;container-type:inline-size}
+#${HOME_ID} .agy-hm-wrap{background:transparent;border:none;box-shadow:none;padding:0;display:flex;flex-direction:column;gap:10px}
+#${HOME_ID} .agy-hm-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+@container (max-width:520px){#${HOME_ID} .agy-hm-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#${HOME_ID} .agy-hm-k{background:color-mix(in srgb,var(--background,#fff) 28%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid color-mix(in srgb,var(--foreground,#15171c) 10%,transparent);border-radius:12px;padding:10px 14px;min-width:0;transition:background .15s,border-color .15s}
+#${HOME_ID} .agy-hm-k:hover{background:color-mix(in srgb,var(--background,#fff) 44%,transparent);border-color:color-mix(in srgb,var(--foreground,#15171c) 16%,transparent)}
+#${HOME_ID} .agy-hm-kv{font-size:18px;font-weight:700;letter-spacing:-.35px;line-height:1.15;color:var(--foreground,var(--c-fg));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#${HOME_ID} .agy-hm-kv.acc{background:linear-gradient(135deg,#3b82f6,#8b5cf6);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+#${HOME_ID} .agy-hm-kl{font-size:10.5px;font-weight:500;color:var(--c-mut);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#${HOME_ID} .agy-card{background:color-mix(in srgb,var(--background,#fff) 24%,transparent)!important;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);padding:12px 16px!important;border-radius:14px!important;border:1px solid color-mix(in srgb,var(--foreground,#15171c) 10%,transparent)!important;box-shadow:none!important;overflow:visible!important}
+#${HOME_ID} .agy-ch{margin-bottom:10px;gap:8px;align-items:center}
+#${HOME_ID} .agy-ct{font-size:12px;font-weight:600;color:var(--foreground,var(--c-fg))}
+#${HOME_ID} .agy-cx{display:flex;align-items:center;gap:6px;flex-wrap:nowrap}
+#${HOME_ID} .agy-seg{background:color-mix(in srgb,var(--foreground,#15171c) 8%,transparent)!important;border:none!important;padding:2px!important;border-radius:8px!important}
+#${HOME_ID} .agy-seg button{color:var(--c-mut)!important;border-radius:6px!important;padding:3px 8px!important;font-size:10.5px!important;white-space:nowrap}
+#${HOME_ID} .agy-seg button.on{background:color-mix(in srgb,var(--foreground,#15171c) 80%,transparent)!important;color:var(--background,#fff)!important;box-shadow:none!important}
+#${HOME_ID} .agy-home-ov{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;flex-shrink:0;padding:3px 9px;border-radius:8px;border:1px solid color-mix(in srgb,var(--foreground,#15171c) 14%,transparent);background:color-mix(in srgb,var(--background,#fff) 28%,transparent);color:var(--foreground,var(--c-fg));font:inherit;font-size:10.5px;font-weight:500;cursor:pointer;transition:background .15s,border-color .15s}
+#${HOME_ID} .agy-home-ov:hover{background:color-mix(in srgb,var(--background,#fff) 50%,transparent);border-color:color-mix(in srgb,var(--foreground,#15171c) 24%,transparent)}
+#${HOME_ID} .agy-home-ov .agy-ic{width:12px;height:12px;flex:0 0 12px}
+#${HOME_ID} .agy-heat{gap:3.5px;justify-content:center;width:fit-content;max-width:100%;margin:0 auto;padding:4px 6px;overflow:visible}
+#${HOME_ID} .agy-hm{font-size:10px;height:14px;line-height:14px;color:var(--c-dim)}
+#${HOME_ID} .agy-hw{font-size:10px;padding-right:6px;line-height:22px;white-space:nowrap;color:var(--c-dim)}
+#${HOME_ID} .agy-hc{width:22px;height:22px;aspect-ratio:auto;border-radius:4px}
+#${HOME_ID} .agy-hc:hover{transform:scale(1.22)}
+#${HOME_ID} .agy-hc.fut{border:1px dashed color-mix(in srgb,var(--foreground,#15171c) 14%,transparent)}
+#${HOME_ID} .agy-hlg{margin-top:9px;font-size:10px;color:var(--c-dim)}
+#${HOME_ID} .agy-hlg-s i{width:9px;height:9px;border-radius:2px}
 #${SIDE_ID} .agy-rk-r{font-size:10.5px;padding:4px 6px 6px;width:100%!important;box-sizing:border-box!important}
 #${SIDE_ID} .agy-rk-v{font-size:10px}
 #${SIDE_ID} .agy-sd-empty{font-size:11px;color:var(--c-dim);padding:10px 0}
@@ -809,8 +847,9 @@ body.theme-dark .agy-cmd-tag,body[class*="theme-dark"] .agy-cmd-tag{background:r
       const dash = Math.max(0.001, len - gap);
       const p = pctStr(s.value, total);
       const lbl = s.label != null ? s.label : fmt(s.value);
+      const tipText = s.tip ? ('[' + s.color + '] ' + s.tip) : ('[' + s.color + '] ' + s.name + '\n' + lbl + ' · ' + p + '%');
       const el = '<circle class="agy-arc" data-i="' + i + '" data-n="' + esc(s.name) + '" data-v="' + esc(lbl) +
-        '" data-p="' + p + '" data-c="' + s.color + '" data-tip="' + esc('[' + s.color + '] ' + s.name + '\n' + lbl + ' · ' + p + '%') +
+        '" data-p="' + p + '" data-c="' + s.color + '" data-tip="' + esc(tipText) +
         '" cx="' + c + '" cy="' + c + '" r="' + r + '" fill="none" stroke="' + s.color +
         '" stroke-dasharray="' + dash + ' ' + (C - dash) + '" stroke-dashoffset="' + (-acc) + '"></circle>';
       acc += len;
@@ -831,7 +870,8 @@ body.theme-dark .agy-cmd-tag,body[class*="theme-dark"] .agy-cmd-tag{background:r
     return segs.map((s, i) => {
       const lbl = s.label != null ? s.label : fmt(s.value);
       const sub = s.sub ? ' · ' + s.sub : '';
-      return '<div class="agy-leg" data-i="' + i + '">' +
+      const tipAttr = s.tip ? ' data-tip="' + esc('[' + s.color + '] ' + s.tip) + '"' : '';
+      return '<div class="agy-leg" data-i="' + i + '"' + tipAttr + '>' +
         '<span class="agy-leg-d" style="background:' + s.color + '"></span>' +
         '<div class="agy-leg-m"><div class="agy-leg-r"><span class="agy-leg-n">' + esc(s.name) + '</span>' +
           '<span class="agy-leg-p">' + pctStr(s.value, total) + '%</span></div>' +
@@ -906,6 +946,26 @@ body.theme-dark .agy-cmd-tag,body[class*="theme-dark"] .agy-cmd-tag{background:r
     return dst;
   }
 
+  function splitModelTier(name) {
+    const raw = String(name || '').trim();
+    let m = /^(.+?)\s*\((thinking|xhigh|extra[- ]?high|high|medium|low)\)\s*$/i.exec(raw);
+    if (m) return { base: m[1].trim(), tier: m[2].toLowerCase().replace(/\s+/g, '-') };
+    m = /^(.+?)-(xhigh|extra[- ]?high|high|medium|low|thinking)$/i.exec(raw);
+    if (m) return { base: m[1].replace(/-tiered$/i, '').trim(), tier: m[2].toLowerCase() };
+    return { base: raw.replace(/-tiered$/i, '').trim(), tier: '' };
+  }
+
+  function fmtLastUsed(ts) {
+    const t = parseTs(ts);
+    if (!Number.isFinite(t)) return '';
+    const dt = new Date(t);
+    const pad = (n) => String(n).padStart(2, '0');
+    const abs = dt.getFullYear() + '-' + pad(dt.getMonth() + 1) + '-' + pad(dt.getDate()) +
+      ' ' + pad(dt.getHours()) + ':' + pad(dt.getMinutes());
+    const rel = relTime(t);
+    return rel ? abs + ' (' + rel + ')' : abs;
+  }
+
   function filtered() {
     const d = DATA || {};
     const days = rangeDays();
@@ -915,7 +975,7 @@ body.theme-dark .agy-cmd-tag,body[class*="theme-dark"] .agy-cmd-tag{background:r
 
     const tot = { sessions: sessions.length, main: 0, sub: 0, tokens: 0, input: 0, output: 0, cache: 0, cost: 0,
       requests: 0, activeSeconds: 0, toolCalls: 0, steps: 0 };
-    const tools = {}, skills = {}, progs = {}, models = {}, timeCats = {};
+    const tools = {}, skills = {}, progs = {}, models = {}, modelTiers = {}, modelLastAt = {}, timeCats = {};
     let hasSessCats = false, hasSessSkills = false, hasSessProgs = false;
     for (const s of sessions) {
       const tk = s.tokens || {};
@@ -923,12 +983,42 @@ body.theme-dark .agy-cmd-tag,body[class*="theme-dark"] .agy-cmd-tag{background:r
       tot.tokens += tk.total || 0; tot.input += tk.input || 0; tot.output += tk.output || 0; tot.cache += tk.cache || 0;
       tot.cost += tk.costUSD || 0; tot.requests += tk.requests || 0;
       tot.activeSeconds += s.activeSeconds || 0; tot.toolCalls += s.toolTotal || 0; tot.steps += s.steps || 0;
-      addInto(tools, s.toolCalls); addInto(models, s.models);
+      addInto(tools, s.toolCalls);
+      const sLast = sessTime(s);
+      const sModelLast = s.modelLastAt || {};
+      for (const [rawName, cnt] of Object.entries(s.models || {})) {
+        const n = Number(cnt) || 0;
+        if (n <= 0) continue;
+        const { base, tier } = splitModelTier(rawName);
+        if (!base) continue;
+        models[base] = (models[base] || 0) + n;
+        if (tier) {
+          if (!modelTiers[base]) modelTiers[base] = {};
+          modelTiers[base][tier] = (modelTiers[base][tier] || 0) + n;
+        }
+        const cand = parseTs(sModelLast[rawName]);
+        if (Number.isFinite(cand) && (!modelLastAt[base] || cand > modelLastAt[base])) {
+          modelLastAt[base] = cand;
+        }
+      }
       if (s.timeCats) { hasSessCats = true; addInto(timeCats, s.timeCats); }
       if (s.skills) { hasSessSkills = true; addInto(skills, s.skills); }
       if (s.programCounts) { hasSessProgs = true; addInto(progs, s.programCounts); }
     }
     const all = !days;
+    if (!Object.keys(models).length && all && d.models) {
+      for (const [rawName, cnt] of Object.entries(d.models)) {
+        const n = Number(cnt) || 0;
+        if (n <= 0) continue;
+        const { base, tier } = splitModelTier(rawName);
+        if (!base) continue;
+        models[base] = (models[base] || 0) + n;
+        if (tier) {
+          if (!modelTiers[base]) modelTiers[base] = {};
+          modelTiers[base][tier] = (modelTiers[base][tier] || 0) + n;
+        }
+      }
+    }
     const execRecords = (d.execRecords || []).filter((r) => {
       if (all) return true;
       const t = parseTs(r.at);
@@ -939,7 +1029,9 @@ body.theme-dark .agy-cmd-tag,body[class*="theme-dark"] .agy-cmd-tag{background:r
       tools: sortEntries(Object.keys(tools).length || !all ? tools : d.toolUsage),
       skills: sortEntries(hasSessSkills || !all ? skills : d.skills),
       progs: sortEntries(hasSessProgs || !all ? progs : d.programCounts).filter(([k]) => k && !/^created$/i.test(k)),
-      models: sortEntries(Object.keys(models).length || !all ? models : d.models),
+      models: sortEntries(models),
+      modelTiers,
+      modelLastAt,
       timeCats: hasSessCats ? timeCats : (d.timeCats || {}),
     };
   }
@@ -1106,7 +1198,7 @@ body.theme-dark .agy-cmd-tag,body[class*="theme-dark"] .agy-cmd-tag{background:r
           [['tokens', 'Token'], ['req', '轮次'], ['sess', '会话']].map((x) =>
             '<button data-hm="' + x[0] + '" class="' + (HEAT_METRIC === x[0] ? 'on' : '') + '">' + x[1] + '</button>').join('') +
         '</div>') +
-      '<div class="agy-heat" style="grid-template-columns:16px repeat(' + W + ',minmax(0,1fr));grid-template-rows:13px repeat(7,auto)">' +
+      '<div class="agy-heat" style="grid-template-columns:max-content repeat(' + W + ',minmax(0,1fr));grid-template-rows:13px repeat(7,auto)">' +
         rows + cells + '</div>' +
       '<div class="agy-hlg"><span>活跃 ' + active + ' 天 · 最长连续 ' + best + ' 天</span>' +
         '<span class="agy-hlg-s">少' + COLORS.map((c) => '<i style="background:' + c + '"></i>').join('') + '多</span></div>' +
@@ -1174,10 +1266,42 @@ body.theme-dark .agy-cmd-tag,body[class*="theme-dark"] .agy-cmd-tag{background:r
   }
 
   function cardModels(f) {
-    const segs = f.models.slice(0, 7).map((e, i) => ({ name: e[0], value: e[1], color: col(i), label: e[1] + ' 次' }));
-    const rest = f.models.slice(7).reduce((a, b) => a + b[1], 0);
-    if (rest) segs.push({ name: '其他', value: rest, color: '#94a3b8', label: rest + ' 次' });
     const total = f.models.reduce((a, b) => a + b[1], 0);
+    const tiersMap = f.modelTiers || {};
+    const lastMap = f.modelLastAt || {};
+    const buildTip = (name, count, lastTs, tierObj) => {
+      const lines = [name, count + ' 次 · ' + pctStr(count, total) + '%'];
+      if (tierObj) {
+        const ts = sortEntries(tierObj).map(([k, v]) => k + ' ' + v).join(' · ');
+        if (ts) lines.push('档位: ' + ts);
+      }
+      const lu = fmtLastUsed(lastTs);
+      if (lu) lines.push('最后使用: ' + lu);
+      return lines.join('\n');
+    };
+    const segs = f.models.slice(0, 7).map((e, i) => ({
+      name: e[0],
+      value: e[1],
+      color: col(i),
+      label: e[1] + ' 次',
+      tip: buildTip(e[0], e[1], lastMap[e[0]], tiersMap[e[0]]),
+    }));
+    const restEntries = f.models.slice(7);
+    const rest = restEntries.reduce((a, b) => a + b[1], 0);
+    if (rest) {
+      let restLast = 0;
+      for (const e of restEntries) {
+        const t = lastMap[e[0]] || 0;
+        if (t > restLast) restLast = t;
+      }
+      segs.push({
+        name: '其他',
+        value: rest,
+        color: '#94a3b8',
+        label: rest + ' 次',
+        tip: buildTip('其他', rest, restLast || null, null),
+      });
+    }
     return '<div class="agy-card s4">' +
       cardHead('cpu', '模型分布', f.models.length + ' 个模型') +
       donutBlock(segs, { size: 112, sw: 12, cv: String(total), cl: '次调用' }) + '</div>';
@@ -1943,14 +2067,31 @@ body.theme-dark .agy-cmd-tag,body[class*="theme-dark"] .agy-cmd-tag{background:r
      侧边面板（当前会话）
      ========================================================================== */
   function sideBodyHtml(sess) {
+    const f = filtered();
     if (!sess) {
-      return '<div class="agy-sd-card"><div class="agy-sd-ct">' + icon('chart') + '会话统计</div>' +
-        '<div class="agy-sd-empty">暂未找到该会话的统计数据（新会话需等待几秒刷新）。</div>' +
-        '<button class="agy-sd-btn" data-sd-open>' + icon('chart') + '打开总览</button></div>';
+      const t = f.tot;
+      const cacheRate = (t.input + t.cache) > 0 ? t.cache / (t.input + t.cache) * 100 : 0;
+      const k = (v, l, d2, tipText, acc) => '<div class="agy-sd-k" data-tip="' + esc(tipText) + '">' +
+        '<div class="agy-sd-kv' + (acc ? ' acc' : '') + '">' + v + '</div>' +
+        '<div class="agy-sd-kl">' + l + '</div><div class="agy-sd-kd">' + d2 + '</div></div>';
+      const head = '<div class="agy-sd-head"><div class="agy-sd-head-m">' +
+        '<div class="agy-sd-ht">上下文总览</div>' +
+        '<div class="agy-sd-hm">' + (t.sessions || 0) + ' 个会话 · ' + fn(t.tokens || 0) + ' tokens</div></div>' +
+        '<button class="agy-sd-btn" data-sd-open title="打开上下文总览">' + icon('chart') + '总览</button></div>';
+      const kpis = '<div class="agy-sd-kpis">' +
+        k(fn(t.tokens), 'Token 消耗', (t.requests || 0) + ' 轮次',
+          'Token 消耗\n输入 ' + fn(t.input) + '\n输出 ' + fn(t.output), true) +
+        k(usd(t.cost), '预估费用', '公开单价估算',
+          '预估费用\n平均每轮 ' + usd(t.requests ? t.cost / t.requests : 0)) +
+        k(cacheRate.toFixed(1) + '%', '缓存命中', fn(t.cache) + ' 读取',
+          '缓存命中率\n缓存读取 ' + fn(t.cache) + '\n未缓存输入 ' + fn(t.input)) +
+        k(dur(t.activeSeconds || 0), '活跃时长', (t.sessions || 0) + ' 个会话',
+          '活跃时长\n共 ' + (t.sessions || 0) + ' 个会话') +
+      '</div>';
+      return head + kpis + cardHeat(f) + cardModels(f) + cardHourly(f);
     }
 
     const d = DATA || {};
-    const f = filtered();
     const tk = sess.tokens || {};
     const cacheRate = (tk.input + tk.cache) > 0 ? tk.cache / (tk.input + tk.cache) * 100 : 0;
     const speed = (sess.activeSeconds || 0) > 0 ? (tk.output || 0) / sess.activeSeconds : 0;
@@ -2057,37 +2198,46 @@ body.theme-dark .agy-cmd-tag,body[class*="theme-dark"] .agy-cmd-tag{background:r
     });
   }
 
+  function placeSideCard(newTab, node) {
+    const inner = newTab.querySelector('.w-full.max-w-xl');
+    if (inner) {
+      if (node.parentElement !== inner || inner.firstElementChild !== node) {
+        inner.insertAdjacentElement('afterbegin', node);
+      }
+      return;
+    }
+    if (node.parentElement !== newTab || newTab.firstElementChild !== node) {
+      newTab.insertAdjacentElement('afterbegin', node);
+    }
+  }
+
   function mountSideCard() {
     const panelBody = document.querySelector('[data-side-panel-body]');
     if (!panelBody) return false;
     const newTab = panelBody.querySelector('[data-testid="side-panel-new-tab-view"]');
     if (!newTab) return false;
     const sid = currentConvId();
-    if (!sid) return false;
 
-    let sess = sessionById(sid);
+    let sess = sid ? sessionById(sid) : null;
     if (sess) {
       sessionDataCache.set(sid, sess);
-    } else {
+    } else if (sid) {
       // 运行中若偶发读空，使用上一份有效数据，坚决不闪烁
       sess = sessionDataCache.get(sid) || null;
     }
 
     // 只用该会话自身的数字做版本号：其它会话变化 / 生成时间变化不会触发侧边卡片重绘
-    const rev = VER + '|' + sid + '|' + (sess ? [
+    const rev = VER + '|' + (sid || 'new') + '|' + (sess ? [
       (sess.tokens && sess.tokens.total) || 0, (sess.tokens && sess.tokens.requests) || 0, sess.steps || 0,
       sess.toolTotal || 0, Math.round(sess.activeSeconds || 0), (sess.context && sess.context.used) || 0, sess.title || '',
       sess.contextEventsHash || sess.contextEventCount || 0,
       (sess.stepRecords && sess.stepRecords.length) || 0,
-    ].join(',') : 'none');
+    ].join(',') : ((DATA && DATA.dataHash) || 'empty') + '|' + HEAT_METRIC);
 
     const host = document.getElementById(SIDE_ID);
     if (host && host.isConnected && newTab.contains(host)) {
       host.__agySess = sess;
-      const innerTarget = newTab.querySelector('.w-full.max-w-xl');
-      if (innerTarget && host.parentElement !== innerTarget) {
-        innerTarget.insertAdjacentElement('afterbegin', host);
-      }
+      placeSideCard(newTab, host);
       if (host.dataset.rev === rev) return true;
       if (host.querySelector('.hot')) return true; // 正在悬停交互，不打断
 
@@ -2119,7 +2269,14 @@ body.theme-dark .agy-cmd-tag,body[class*="theme-dark"] .agy-cmd-tag{background:r
         applySideCollapsed(el);
         return;
       }
-      if (e.target.closest('[data-sd-open]')) { e.preventDefault(); open(); }
+      if (e.target.closest('[data-sd-open]')) { e.preventDefault(); open(); return; }
+      const hmBtn = e.target.closest('[data-hm]');
+      if (hmBtn) {
+        e.preventDefault();
+        HEAT_METRIC = hmBtn.getAttribute('data-hm');
+        mountSideCard();
+        return;
+      }
 
       const eventRow = e.target.closest('[data-ce-row]');
       if (eventRow) {
@@ -2166,12 +2323,80 @@ body.theme-dark .agy-cmd-tag,body[class*="theme-dark"] .agy-cmd-tag{background:r
       rerenderSideContextEvents(el);
     });
 
-    const inner = newTab.querySelector('.w-full.max-w-xl');
-    if (inner) {
-      inner.insertAdjacentElement('afterbegin', el);
-    } else {
-      newTab.insertAdjacentElement('afterbegin', el);
+    placeSideCard(newTab, el);
+    return true;
+  }
+
+  function homeBodyHtml() {
+    const f = filtered();
+    const t = f.tot;
+    const cacheRate = (t.input + t.cache) > 0 ? t.cache / (t.input + t.cache) * 100 : 0;
+    const k = (v, l, tipText, acc) => '<div class="agy-hm-k" data-tip="' + esc(tipText) + '">' +
+      '<div class="agy-hm-kv' + (acc ? ' acc' : '') + '">' + v + '</div>' +
+      '<div class="agy-hm-kl">' + l + '</div></div>';
+    const kpis = '<div class="agy-hm-kpis">' +
+      k(fn(t.tokens), 'Token 消耗',
+        'Token 消耗\n输入 ' + fn(t.input) + '\n输出 ' + fn(t.output) + '\n轮次 ' + (t.requests || 0), true) +
+      k(usd(t.cost), '预估费用',
+        '预估费用（按公开单价估算）\n平均每轮 ' + usd(t.requests ? t.cost / t.requests : 0)) +
+      k(cacheRate.toFixed(1) + '%', '缓存命中',
+        '缓存命中率\n缓存读取 ' + fn(t.cache) + '\n未缓存输入 ' + fn(t.input)) +
+      k(dur(t.activeSeconds || 0), '活跃时长',
+        '活跃时长\n共 ' + (t.sessions || 0) + ' 个会话') +
+    '</div>';
+    const heatHtml = cardHeat(f).replace(
+      '</div></div></div><div class="agy-heat"',
+      '</div><button type="button" class="agy-home-ov" data-home-open title="打开上下文总览">' + icon('chart') + '总览</button></div></div><div class="agy-heat"'
+    );
+    return kpis + heatHtml;
+  }
+
+  function homeSkeletonHtml() {
+    return '<div class="agy-hm-wrap" data-home-content>' + homeBodyHtml() + '</div>';
+  }
+
+  function mountHomeCard() {
+    const existing = document.getElementById(HOME_ID);
+    const homeRoot = document.querySelector('.agy-home');
+    if (!homeRoot || currentConvId()) {
+      if (existing) existing.remove();
+      return false;
     }
+    const greeting = homeRoot.querySelector('[data-testid="home-greeting"]');
+    const hostParent = (greeting && greeting.parentElement) || homeRoot.querySelector('.overflow-y-auto') || homeRoot;
+    const rev = VER + '|' + ((DATA && DATA.dataHash) || 'empty') + '|' + HEAT_METRIC;
+
+    if (existing && existing.isConnected && hostParent.contains(existing)) {
+      if (greeting && existing.previousElementSibling !== greeting) {
+        greeting.insertAdjacentElement('afterend', existing);
+      }
+      if (existing.dataset.rev === rev) return true;
+      if (existing.querySelector('.hot')) return true;
+      const bodyWrap = existing.querySelector('[data-home-content]');
+      if (bodyWrap) bodyWrap.innerHTML = homeBodyHtml();
+      existing.dataset.rev = rev;
+      return true;
+    }
+    if (existing) existing.remove();
+
+    const el = document.createElement('div');
+    el.id = HOME_ID;
+    el.className = 'agy-scope';
+    el.dataset.rev = rev;
+    el.innerHTML = homeSkeletonHtml();
+    if (window.__agyI18n && window.__agyI18n.watch) window.__agyI18n.watch(el);
+    el.addEventListener('click', (e) => {
+      if (e.target.closest('[data-home-open]')) { e.preventDefault(); open(); return; }
+      const hmBtn = e.target.closest('[data-hm]');
+      if (hmBtn) {
+        e.preventDefault();
+        HEAT_METRIC = hmBtn.getAttribute('data-hm');
+        mountHomeCard();
+        return;
+      }
+    });
+    if (greeting) greeting.insertAdjacentElement('afterend', el);
+    else hostParent.insertAdjacentElement('afterbegin', el);
     return true;
   }
 
@@ -2221,6 +2446,7 @@ body.theme-dark .agy-cmd-tag,body[class*="theme-dark"] .agy-cmd-tag{background:r
       if (!busy) render();
     }
     mountSideCard();
+    mountHomeCard();
   };
   window.__agyCtxOpen = open;
   const timers = [];
@@ -2232,15 +2458,20 @@ body.theme-dark .agy-cmd-tag,body[class*="theme-dark"] .agy-cmd-tag{background:r
   mountMenuItem();
 
   timers.push(setInterval(() => {
-    if (!document.getElementById(SIDE_ID) && document.querySelector('[data-testid="side-panel-new-tab-view"]') && currentConvId()) {
+    if (!document.getElementById(SIDE_ID) && document.querySelector('[data-testid="side-panel-new-tab-view"]')) {
       mountSideCard();
+    }
+    if (document.querySelector('.agy-home') && !document.getElementById(HOME_ID)) {
+      mountHomeCard();
     }
   }, 1500));
 
   let sideTimer = null;
+  let homeTimer = null;
   let menuTimer = null;
   const mo = new MutationObserver((mutations) => {
     let checkSide = false;
+    let checkHome = false;
     for (const m of mutations) {
       if (m.type === 'childList') {
         for (const node of m.addedNodes) {
@@ -2249,22 +2480,29 @@ body.theme-dark .agy-cmd-tag,body[class*="theme-dark"] .agy-cmd-tag{background:r
               node.matches?.('[data-side-panel-body], [data-testid="side-panel-new-tab-view"]') ||
               node.querySelector?.('[data-side-panel-body], [data-testid="side-panel-new-tab-view"]')
             )) checkSide = true;
+            if (!checkHome && (
+              node.matches?.('.agy-home, [data-testid="home-greeting"]') ||
+              node.querySelector?.('.agy-home, [data-testid="home-greeting"]')
+            )) checkHome = true;
           }
         }
         for (const node of m.removedNodes) {
           if (node.nodeType === 1) {
             if (node.id === SIDE_ID || node.querySelector?.('#' + SIDE_ID)) checkSide = true;
+            if (node.id === HOME_ID || node.querySelector?.('#' + HOME_ID)) checkHome = true;
           }
         }
       }
-      if (checkSide) break;
+      if (checkSide && checkHome) break;
     }
     if (!document.getElementById(ITEM_ID) && !menuTimer) {
       menuTimer = setTimeout(() => { menuTimer = null; mountMenuItem(); }, 120);
     }
-    if (checkSide) {
-      if (sideTimer) return;
+    if (checkSide && !sideTimer) {
       sideTimer = setTimeout(() => { sideTimer = null; mountSideCard(); }, 200);
+    }
+    if (checkHome && !homeTimer) {
+      homeTimer = setTimeout(() => { homeTimer = null; mountHomeCard(); }, 200);
     }
   });
   mo.observe(document.body, { childList: true, subtree: true });
@@ -2274,15 +2512,16 @@ body.theme-dark .agy-cmd-tag,body[class*="theme-dark"] .agy-cmd-tag{background:r
     if (location.pathname !== lastPath) {
       lastPath = location.pathname;
       mountSideCard();
+      mountHomeCard();
     }
   }, 700));
-  timers.push(setTimeout(mountSideCard, 200));
+  timers.push(setTimeout(() => { mountSideCard(); mountHomeCard(); }, 200));
 
   window.__agyCtxDispose = function () {
     mo.disconnect();
     timers.forEach((t) => { clearInterval(t); clearTimeout(t); });
     cleanups.forEach((f) => { try { f(); } catch (e) { /* ignore */ } });
-    [ROOT_ID, ITEM_ID, SIDE_ID, TIP_ID, STYLE_ID].forEach((id) => { const n = document.getElementById(id); if (n) n.remove(); });
+    [ROOT_ID, ITEM_ID, SIDE_ID, HOME_ID, TIP_ID, STYLE_ID].forEach((id) => { const n = document.getElementById(id); if (n) n.remove(); });
     delete window.__agyCtxUpdate;
     delete window.__agyCtxOpen;
     delete window.__agyCtxVer;

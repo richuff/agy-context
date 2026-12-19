@@ -54,6 +54,8 @@
     "当前时段调用": "Calls in range",
     "内置/全局": "Built-in / Global",
     "插件:": "Plugin:",
+    "档位:": "Tiers:",
+    "最后使用:": "Last used:",
     "个已安装技能": "installed skills",
     "工具调用": "Tool Calls",
     "耗时统计": "Time Breakdown",
