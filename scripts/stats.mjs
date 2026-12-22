@@ -517,6 +517,9 @@ export function parseTranscript(filePath, options = {}) {
     const inT = Number(d.input_tokens) || 0;
     const cacheT = Number(d.cache_read_tokens) || 0;
     const outT = Number(d.output_tokens) || 0;
+    const m = d.model || d.model_name || d.modelName;
+    const ctxT = inT + cacheT;
+    const cost = calcTokenCost(inT, cacheT, outT, typeof m === "string" ? m : "", ctxT);
 
     out.requests++;
     out.lastInputTokens = inT;
@@ -524,9 +527,9 @@ export function parseTranscript(filePath, options = {}) {
     out.inputTokens += inT;
     out.cacheReadTokens += cacheT;
     out.outputTokens += outT;
-    out.events.push({ at, in: inT, cache: cacheT, out: outT });
+    out.totalCost = (out.totalCost || 0) + cost;
+    out.events.push({ at, in: inT, cache: cacheT, out: outT, model: typeof m === "string" ? m : "", cost });
 
-    const m = d.model || d.model_name || d.modelName;
     if (typeof m === "string" && m) {
       out.models[m] = (out.models[m] || 0) + 1;
       if (at && (!out.modelLastAt[m] || at > out.modelLastAt[m])) out.modelLastAt[m] = at;
@@ -543,18 +546,22 @@ export function parseTranscript(filePath, options = {}) {
     }
     const ttft = d.ttft_ms != null ? Math.round((Number(d.ttft_ms) / 1000) * 10) / 10 : durSec;
     const speed = outT > 0 && durSec > 0 ? Math.round((outT / durSec) * 10) / 10 : null;
-    const ctxT = inT + cacheT;
     const thT = Number(d.thinking_tokens) || (typeof d.thinking === "string" && d.thinking ? Math.round(d.thinking.length / 4) : 0);
     const cachePct = ctxT > 0 ? (cacheT / ctxT) * 100 : 0;
-    const cost = (inT / 1e6) * PRICE.input + (outT / 1e6) * PRICE.output + (cacheT / 1e6) * PRICE.cache;
-    const shortModel = typeof m === "string" && m
-      ? m.replace(/-(hydrogen|helium|lithium|beryllium|boron|carbon|nitrogen|oxygen|fluorine|neon)(-(?:low|medium|high|xhigh))?$/i, (_, el) => "-" + el[0].toLowerCase())
-      : "Flash";
+    const isCheckpoint = d.type === "CHECKPOINT";
+    const hasModel = typeof m === "string" && Boolean(m);
+    const shortModel = isCheckpoint
+      ? "Compact"
+      : hasModel ? formatShortModel(m, d.type) : "—";
+    const modelFull = isCheckpoint
+      ? "Compact (CHECKPOINT)"
+      : hasModel ? m : "";
 
     out.stepRecords.push({
       step: d.step_index ?? null,
+      type: d.type || "",
       model: shortModel,
-      modelFull: typeof m === "string" ? m : "",
+      modelFull,
       speed,
       durSec,
       ttft,
@@ -614,19 +621,74 @@ export function localDateHour(timestamp) {
   };
 }
 
-/* ---------------- 定价（可调）---------------- */
+/* ---------------- 定价（按模型查表，USD / 1M tokens）---------------- */
 /**
- * 估算成本用的单价（USD / 1M tokens）。
- * 这些是公开参考价，非官方账单口径 —— 仅作量级参考。
- * 可通过环境变量覆盖：AGY_PRICE_IN / AGY_PRICE_OUT / AGY_PRICE_CACHE
+ * 估算成本用的官方公开参考价（USD / 1M tokens，非官方账单口径 —— 仅作量级参考）。
+ * 优先按具体模型匹配；未知模型回退到默认 PRICE（可通过 AGY_PRICE_IN / AGY_PRICE_OUT / AGY_PRICE_CACHE 覆盖）。
  */
 const PRICE = {
-  input: Number(process.env.AGY_PRICE_IN) || 1.25,
-  output: Number(process.env.AGY_PRICE_OUT) || 10.0,
-  cache: Number(process.env.AGY_PRICE_CACHE) || 0.31,
+  input: Number(process.env.AGY_PRICE_IN) || 1.5,
+  output: Number(process.env.AGY_PRICE_OUT) || 7.5,
+  cache: Number(process.env.AGY_PRICE_CACHE) || 0.075,
 };
 
+const MODEL_PRICES = [
+  // Google Gemini 4
+  { re: /^gemini-(?:\d+(?:\.\d+)?-)?(?:carbon|argon)\b/i, input: 4.0, output: 20.0, cache: 0.2 },
+  { re: /^gemini-(?:\d+(?:\.\d+)?-)?neon\b/i, input: 3.0, output: 15.0, cache: 0.15 },
+  { re: /^gemini-(?:\d+(?:\.\d+)?-)?(?:hydrogen|helium)\b/i, input: 1.5, output: 7.5, cache: 0.075 },
+  // Google Gemini 3 / 2.5
+  { re: /^gemini-3\.8-flash\b/i, input: 0.75, output: 3.75, cache: 0.075 }, // 2026-12-31 前优惠价
+  { re: /^gemini-3\.5-flash-lite\b/i, input: 0.3, output: 2.5, cache: 0.03 },
+  { re: /^gemini-3\.1-flash-lite\b/i, input: 0.25, output: 1.5, cache: 0.025 },
+  { re: /^gemini-3\.1-pro\b/i, input: 2.0, output: 12.0, cache: 0.2, over: 200000, hiInput: 4.0, hiOutput: 18.0, hiCache: 0.4 },
+  { re: /^gemini-2\.5-pro\b/i, input: 1.25, output: 10.0, cache: 0.125 },
+  { re: /^gemini-2\.5-flash\b/i, input: 0.3, output: 2.5, cache: 0.03 },
+  // Anthropic Claude
+  { re: /^claude-opus-5(?:[.-][56])?\b/i, input: 4.0, output: 20.0, cache: 0.2 },
+  { re: /^claude-sonnet-5(?:[.-][56])?\b/i, input: 2.0, output: 10.0, cache: 0.1 },
+  { re: /^claude-haiku-5[.-]5\b/i, input: 0.1, output: 0.5, cache: 0.01, over: 100000, hiInput: 0.5, hiOutput: 2.5, hiCache: 0.05 },
+  { re: /^claude-opus-4[.-][678]\b/i, input: 5.0, output: 25.0, cache: 0.5 },
+  { re: /^claude-sonnet-4[.-]6\b/i, input: 3.0, output: 15.0, cache: 0.3 },
+  { re: /^claude-3[.-][57]-sonnet\b/i, input: 3.0, output: 15.0, cache: 0.3 },
+  // OpenAI GPT
+  { re: /^gpt-6[.-][23]-astra\b/i, input: 8.0, output: 40.0, cache: 0.4 },
+  { re: /^gpt-6-astra\b/i, input: 10.0, output: 50.0, cache: 1.0 },
+  { re: /^gpt-6[.-][12]-sol\b/i, input: 2.0, output: 10.0, cache: 0.1 },
+  { re: /^gpt-6[.-]1-terra\b/i, input: 1.0, output: 5.0, cache: 0.05 },
+  { re: /^gpt-6-luna\b/i, input: 0.1, output: 0.5, cache: 0.01 },
+  { re: /^gpt-5[.-]4\b/i, input: 2.5, output: 15.0, cache: 0.25 },
+  { re: /^gpt-5(?:[.-]1)?\b/i, input: 1.25, output: 10.0, cache: 0.125 },
+  { re: /^gpt-4o\b/i, input: 2.5, output: 10.0, cache: 1.25 },
+];
+
+export function getModelPrice(model, ctxTokens = 0) {
+  const m = String(model || "").trim().toLowerCase().replace(/-tiered(?=-|$)/g, "");
+  for (const row of MODEL_PRICES) {
+    if (row.re.test(m)) {
+      if (row.over && ctxTokens > row.over) {
+        return { input: row.hiInput, output: row.hiOutput, cache: row.hiCache };
+      }
+      return { input: row.input, output: row.output, cache: row.cache };
+    }
+  }
+  return PRICE;
+}
+
+function calcTokenCost(inT, cacheT, outT, model = "", ctxTokens = 0) {
+  const p = getModelPrice(model, ctxTokens || (inT + cacheT));
+  return (inT / 1e6) * p.input + (outT / 1e6) * p.output + (cacheT / 1e6) * p.cache;
+}
+
 function estimateCost(t) {
+  if (typeof t.totalCost === "number" && Number.isFinite(t.totalCost)) return t.totalCost;
+  if (Array.isArray(t.events) && t.events.length) {
+    let sum = 0;
+    for (const ev of t.events) {
+      sum += typeof ev.cost === "number" ? ev.cost : calcTokenCost(ev.in || 0, ev.cache || 0, ev.out || 0, ev.model || "");
+    }
+    return sum;
+  }
   return (
     (t.inputTokens / 1e6) * PRICE.input +
     (t.outputTokens / 1e6) * PRICE.output +
@@ -801,6 +863,29 @@ function extOf(p) {
 }
 
 /* ---------------- 聚合 ---------------- */
+
+function formatShortModel(m, type) {
+  if (type === "CHECKPOINT" || m === "Compact") return "Compact";
+  if (typeof m !== "string" || !m.trim() || m === "—") return "—";
+  const s = m.trim().toLowerCase()
+    .replace(/\s*\((thinking|xhigh|extra[- ]?high|high|medium|low)\)\s*$/i, "")
+    .replace(/-tiered(?=-|$)/g, "")
+    .replace(/-(xhigh|extra[- ]?high|high|medium|low|thinking|n)$/i, "");
+  const cm = /^claude-(opus|sonnet|haiku|fable)-(\d+)(?:[-.](\d+))?/.exec(s);
+  if (cm) return cm[1] + " " + cm[2] + (cm[3] ? "." + cm[3] : "");
+  const gm = /^gpt-(\d+(?:[a-z]+)?)(?:[-.](\d+))?/.exec(s);
+  if (gm) return "gpt " + gm[1] + (gm[2] ? "." + gm[2] : "");
+  const EL_SHORT = {
+    hydrogen: "h", helium: "he", lithium: "li", beryllium: "be",
+    boron: "b", carbon: "c", nitrogen: "n", oxygen: "o",
+    fluorine: "f", neon: "ne", argon: "ar",
+  };
+  const em = /^gemini-(?:\d+(?:\.\d+)?-)?(hydrogen|helium|lithium|beryllium|boron|carbon|nitrogen|oxygen|fluorine|neon|argon|h|he|li|be|b|c|n|o|f|ne|ar)$/i.exec(s);
+  if (em) return "gemini " + (EL_SHORT[em[1]] || em[1]);
+  const fm = /^gemini-(\d+(?:\.\d+)?)-(flash|pro)(-lite)?/.exec(s);
+  if (fm) return "gemini " + fm[1] + fm[2][0] + (fm[3] ? "l" : "");
+  return s;
+}
 
 function normalizeModel(m) {
   if (typeof m !== "string" || !m) return null;
@@ -1168,8 +1253,9 @@ export async function collectAll(appDir, opts = {}) {
         const tok = ev.in + ev.out;
         result.daily[day].tokens += tok;
         result.daily[day].requests++;
-        result.daily[day].cost +=
-          (ev.in / 1e6) * PRICE.input + (ev.out / 1e6) * PRICE.output + (ev.cache / 1e6) * PRICE.cache;
+        result.daily[day].cost += typeof ev.cost === "number"
+          ? ev.cost
+          : calcTokenCost(ev.in || 0, ev.cache || 0, ev.out || 0, ev.model || "");
         if (hour) result.hourly[hour] = (result.hourly[hour] || 0) + tok;
       }
       result.totals.activeSeconds += sess.activeSeconds;

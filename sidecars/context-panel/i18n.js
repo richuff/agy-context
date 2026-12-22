@@ -122,6 +122,7 @@
     "用户输入": "User input",
     "错误消息": "Error msg",
     "检查点": "Checkpoint",
+    "未知模型": "Unknown model",
     "上下文截断": "Context truncation",
     "系统本地时区": "System local time",
     "全部事件": "All events",
