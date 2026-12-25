@@ -15,7 +15,7 @@
  * 当前会话通过 URL `/c/<conversationId>` 识别。数据由 main.mjs 通过占位符注入（注释里勿写占位符本身）。
  */
 (() => {
-  const VER = '3.2.0';
+  const VER = '3.2.1';
   const ROOT_ID = '__agy_ctx_root_v3__';
   const ITEM_ID = '__agy_ctx_item_v3__';
   const SIDE_ID = '__agy_ctx_side_v3__';
@@ -2746,15 +2746,31 @@ body.theme-dark .agy-cmd-tag,body[class*="theme-dark"] .agy-cmd-tag{background:r
   }
 
   function findCompactMenuOption() {
-    const opts = document.querySelectorAll('[role="option"], [role="menuitem"]');
+    const opts = document.querySelectorAll('[role="listbox"] [role="option"], [data-mention-menu] [role="option"]');
     for (const el of opts) {
       if (!el.isConnected || el.closest('#' + ROOT_ID) || el.closest('#' + SIDE_ID) || el.closest('#' + TOAST_ID)) continue;
       const r = el.getBoundingClientRect();
       if (r.width <= 0 || r.height <= 0) continue;
-      const txt = String(el.textContent || '').replace(/\s+/g, ' ').trim();
-      if (/^\/?compact(\s|$)/i.test(txt)) return el;
+      const lbl = el.querySelector('[data-testid="menu-option-label"]');
+      const lblTxt = lbl ? String(lbl.textContent || '').replace(/\s+/g, ' ').trim() : '';
+      const rawTxt = String(el.textContent || '').replace(/\s+/g, ' ').trim();
+      if (/^\/?compact$/i.test(lblTxt) || /^\/?compact(?:\s|$)/i.test(rawTxt)) {
+        // Antigravity 把 onClickCapture 挂在 option 的首个子元素上，点击内层才能触发命令选中
+        const target = el.firstElementChild || lbl || el;
+        return { option: el, target };
+      }
     }
     return null;
+  }
+
+  async function waitForCompactMenuOption(timeoutMs = 1000) {
+    const deadline = performance.now() + timeoutMs;
+    let found = findCompactMenuOption();
+    while (!found && performance.now() < deadline) {
+      await new Promise((r) => setTimeout(r, 50));
+      found = findCompactMenuOption();
+    }
+    return found;
   }
 
   function dispatchEnter(el) {
@@ -2810,15 +2826,21 @@ body.theme-dark .agy-cmd-tag,body[class*="theme-dark"] .agy-cmd-tag{background:r
         ed.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: '/compact' }));
       }
 
-      await new Promise((r) => setTimeout(r, 180));
-      // 若弹出斜杠命令菜单，先选择 /compact 项
-      const opt = findCompactMenuOption();
-      if (opt) {
-        try { opt.click(); } catch { dispatchEnter(ed); }
-        await new Promise((r) => setTimeout(r, 220));
+      // 必须通过斜杠命令菜单选中 /compact，否则会被当成普通文本发给模型
+      const match = await waitForCompactMenuOption(1000);
+      if (!match) {
+        showAcNotice(trAc('未检测到 /compact 命令菜单，已停止自动发送'), 4000);
+        return;
       }
+      try {
+        const lbl = match.option.querySelector('[data-testid="menu-option-label"]');
+        (lbl || match.target).click();
+      } catch {
+        dispatchEnter(ed);
+      }
+      await new Promise((r) => setTimeout(r, 280));
 
-      // 若仍在输入框中（未自动提交），等待可见发送按钮并点击，兜底按 Enter
+      // 若仍在输入框中（例如仅插入命令胶囊），等待可见发送按钮并点击，兜底按 Enter
       if (getComposerText(ed)) {
         const sendBtn = await waitForComposerSendButton(comp.box, 900);
         if (sendBtn) {

@@ -224,6 +224,7 @@
     "当前生成中，已跳过自动 /compact": "Generation active; skipped /compact",
     "输入框已有草稿，已跳过自动 /compact": "Draft in input; skipped /compact",
     "已自动发送 /compact": "Sent /compact automatically",
+    "未检测到 /compact 命令菜单，已停止自动发送": "/compact menu not found; aborted auto-send",
     "已填入 /compact，请按 Enter 发送": "Filled /compact; press Enter to send",
     "自动 /compact 失败，请手动执行": "Auto /compact failed; run manually",
     "版本": "Version",
