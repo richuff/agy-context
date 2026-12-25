@@ -15,12 +15,13 @@
  * 当前会话通过 URL `/c/<conversationId>` 识别。数据由 main.mjs 通过占位符注入（注释里勿写占位符本身）。
  */
 (() => {
-  const VER = '3.1.3';
+  const VER = '3.2.0';
   const ROOT_ID = '__agy_ctx_root_v3__';
   const ITEM_ID = '__agy_ctx_item_v3__';
   const SIDE_ID = '__agy_ctx_side_v3__';
   const HOME_ID = '__agy_ctx_home_v3__';
   const TIP_ID = '__agy_ctx_tip_v3__';
+  const TOAST_ID = '__agy_ctx_toast_v3__';
   const STYLE_ID = '__agy_ctx_style_v3__';
 
   /* ---------- 兼容 v2：移除旧样式并隐藏旧元素（旧定时器无法回收，重载窗口后彻底消失） ---------- */
@@ -196,6 +197,14 @@
     PREFS = Object.assign(PREFS, saved);
   } catch (e) { /* ignore */ }
 
+  const AC_ENABLED_KEY = 'agy-context:auto-compact';
+  const AC_MIN_KEY = 'agy-context:auto-compact-min';
+  const AC_SCOPE_KEY = 'agy-context:auto-compact-scope';
+  let AC_ENABLED = readSetting(AC_ENABLED_KEY, '1') !== '0';
+  let AC_MIN_TOKENS = Number(readSetting(AC_MIN_KEY, '20000'));
+  if (!Number.isFinite(AC_MIN_TOKENS) || AC_MIN_TOKENS < 0) AC_MIN_TOKENS = 20000;
+  let AC_SCOPE = readSetting(AC_SCOPE_KEY, 'all') === 'family' ? 'family' : 'all';
+
   /* ==========================================================================
      样式
      ========================================================================== */
@@ -247,7 +256,7 @@
 
 /* 设置面板 */
 .agy-hd-r{position:relative}
-.agy-settings{position:absolute;top:38px;right:0;width:250px;background:var(--c-card);
+.agy-settings{position:absolute;top:38px;right:0;width:274px;background:var(--c-card);
   border:1px solid var(--c-line);border-radius:11px;box-shadow:0 14px 38px rgba(16,18,24,.16),0 2px 8px rgba(16,18,24,.06);
   padding:12px 13px;display:none;z-index:50}
 .agy-settings.on{display:block;animation:agyF .12s ease}
@@ -717,6 +726,30 @@
 .agy-steps-tbl .td-cost{color:#f59e0b;font-weight:500;text-align:right}
 .agy-steps-tbl th:last-child{text-align:right}
 #${SIDE_ID} .agy-steps-wrap{max-height:260px!important;overflow-x:auto!important}
+
+/* ---- 切换模型自动 /compact 提示条 ---- */
+#${TOAST_ID}{position:fixed;left:50%;bottom:112px;transform:translateX(-50%) translateY(8px);z-index:2147483590;
+  display:none;align-items:center;gap:10px;max-width:min(560px,calc(100vw - 32px));padding:9px 12px;border-radius:11px;
+  background:color-mix(in srgb,var(--card,var(--c-card,#fff)) 90%,transparent);color:var(--foreground,var(--c-fg,#15171c));
+  border:1px solid var(--border,color-mix(in srgb,var(--foreground,#15171c) 14%,transparent));
+  box-shadow:0 12px 32px rgba(16,18,24,.16),0 2px 6px rgba(16,18,24,.06);
+  backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+  font:12px/1.4 system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+  opacity:0;transition:opacity .16s ease,transform .16s ease;overflow:hidden}
+#${TOAST_ID}.on{display:flex;opacity:1;transform:translateX(-50%) translateY(0)}
+#${TOAST_ID} .agy-ac-msg{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#${TOAST_ID} .agy-ac-msg b{color:var(--primary,var(--c-accent,#6950ad));font-weight:650}
+#${TOAST_ID} .agy-ac-acts{flex:0 0 auto;display:flex;align-items:center;gap:6px}
+#${TOAST_ID} .agy-ac-btn{appearance:none;border:1px solid var(--border,color-mix(in srgb,var(--foreground,#15171c) 16%,transparent));
+  background:transparent;color:var(--foreground,var(--c-fg,#15171c));border-radius:7px;padding:3px 9px;font:inherit;
+  font-size:11px;font-weight:550;cursor:pointer;white-space:nowrap;transition:background .12s,border-color .12s}
+#${TOAST_ID} .agy-ac-btn:hover{background:color-mix(in srgb,var(--foreground,#15171c) 8%,transparent)}
+#${TOAST_ID} .agy-ac-btn.pri{background:var(--primary,var(--c-accent,#6950ad));color:var(--primary-foreground,#fff);border-color:transparent}
+#${TOAST_ID} .agy-ac-btn.pri:hover{filter:brightness(1.06)}
+#${TOAST_ID} .agy-ac-bar{position:absolute;left:0;bottom:0;height:2px;background:var(--primary,var(--c-accent,#6950ad));width:0;transition:width linear}
+body.theme-dark #${TOAST_ID},body[class*="theme-dark"] #${TOAST_ID},body.vscode-dark #${TOAST_ID}{
+  background:color-mix(in srgb,var(--card,#1c1d22) 92%,transparent);color:var(--foreground,#f3f4f6);
+  border-color:var(--border,rgba(255,255,255,.14));box-shadow:0 14px 36px rgba(0,0,0,.42)}
 
 /* ---------- 深色 ---------- */
 body.theme-dark .agy-scope,body[class*="theme-dark"] .agy-scope,body.vscode-dark .agy-scope{
@@ -2039,6 +2072,20 @@ body.theme-dark .agy-cmd-tag,body[class*="theme-dark"] .agy-cmd-tag{background:r
       '<label class="agy-set-sw"><input type="checkbox" data-set-auto><span></span></label></div>' +
     '<div class="agy-set-r"><div class="agy-set-l">紧凑模式</div>' +
       '<label class="agy-set-sw"><input type="checkbox" data-set-compact><span></span></label></div>' +
+    '<div class="agy-set-r" style="margin-top:8px;padding-top:8px;border-top:1px solid var(--c-line)"><div class="agy-set-l">切换模型自动 /compact</div>' +
+      '<label class="agy-set-sw"><input type="checkbox" data-set-ac><span></span></label></div>' +
+    '<div class="agy-set-r"><div class="agy-set-l">触发范围</div>' +
+      '<select class="agy-set-sel" data-set-ac-scope>' +
+        '<option value="all">模型或档位</option>' +
+        '<option value="family">仅切换模型</option>' +
+      '</select></div>' +
+    '<div class="agy-set-r"><div class="agy-set-l">最小上下文</div>' +
+      '<select class="agy-set-sel" data-set-ac-min>' +
+        '<option value="0">始终</option>' +
+        '<option value="20000">20K</option>' +
+        '<option value="50000">50K</option>' +
+        '<option value="100000">100K</option>' +
+      '</select></div>' +
     '<div class="agy-set-ft">' +
       '<div>版本 <b>v' + VER + '</b></div>' +
       '<div>agy-context · 本地统计，不联网</div>' +
@@ -2050,9 +2097,15 @@ body.theme-dark .agy-cmd-tag,body[class*="theme-dark"] .agy-cmd-tag{background:r
     const w = root.querySelector('[data-set-win]');
     const a = root.querySelector('[data-set-auto]');
     const c = root.querySelector('[data-set-compact]');
+    const ace = root.querySelector('[data-set-ac]');
+    const acs = root.querySelector('[data-set-ac-scope]');
+    const acm = root.querySelector('[data-set-ac-min]');
     if (w) w.value = String(PREFS.winSize);
     if (a) a.checked = !!PREFS.autoRefresh;
     if (c) c.checked = !!PREFS.compact;
+    if (ace) ace.checked = !!AC_ENABLED;
+    if (acs) acs.value = AC_SCOPE;
+    if (acm) acm.value = String(AC_MIN_TOKENS);
     document.documentElement.style.setProperty('--agy-win-size', String(PREFS.winSize));
     mask.classList.toggle('agy-compact', !!PREFS.compact);
   }
@@ -2089,6 +2142,20 @@ body.theme-dark .agy-cmd-tag,body[class*="theme-dark"] .agy-cmd-tag{background:r
   root.querySelector('[data-set-compact]').addEventListener('change', (e) => {
     PREFS.compact = e.target.checked;
     savePrefs(); applyPrefs();
+  });
+  root.querySelector('[data-set-ac]').addEventListener('change', (e) => {
+    AC_ENABLED = e.target.checked;
+    writeSetting(AC_ENABLED_KEY, AC_ENABLED ? '1' : '0');
+    if (!AC_ENABLED) cancelAutoCompact();
+  });
+  root.querySelector('[data-set-ac-scope]').addEventListener('change', (e) => {
+    AC_SCOPE = e.target.value === 'family' ? 'family' : 'all';
+    writeSetting(AC_SCOPE_KEY, AC_SCOPE);
+  });
+  root.querySelector('[data-set-ac-min]').addEventListener('change', (e) => {
+    const v = Number(e.target.value);
+    AC_MIN_TOKENS = Number.isFinite(v) && v >= 0 ? v : 20000;
+    writeSetting(AC_MIN_KEY, String(AC_MIN_TOKENS));
   });
   applyPrefs();
 
@@ -2536,6 +2603,374 @@ body.theme-dark .agy-cmd-tag,body[class*="theme-dark"] .agy-cmd-tag{background:r
   });
   mo.observe(document.body, { childList: true, subtree: true });
 
+  /* ==========================================================================
+     切换模型自动 /compact
+     ========================================================================== */
+  const AC_COUNTDOWN_MS = 2000;
+  const AC_COOLDOWN_MS = 15000;
+  const AC_SETTLE_MS = 1000;
+  const AC_STATE = {
+    convId: null,
+    lastModel: '',
+    settleUntil: 0,
+    lastCompactAt: 0,
+    pendingTimer: null,
+    hideTimer: null,
+    pending: null,
+    sending: false,
+    observedTrigger: null,
+  };
+
+  function trAc(s) {
+    try { return (window.__agyI18n && typeof window.__agyI18n.t === 'function') ? window.__agyI18n.t(s) : s; }
+    catch { return s; }
+  }
+
+  function ensureAcToast() {
+    let el = document.getElementById(TOAST_ID);
+    if (!el) {
+      el = document.createElement('div');
+      el.id = TOAST_ID;
+      el.setAttribute('role', 'status');
+      el.setAttribute('aria-live', 'polite');
+      document.body.appendChild(el);
+    }
+    return el;
+  }
+
+  function hideAcToast() {
+    clearTimeout(AC_STATE.hideTimer);
+    AC_STATE.hideTimer = null;
+    const el = document.getElementById(TOAST_ID);
+    if (el) {
+      el.classList.remove('on');
+      const bar = el.querySelector('.agy-ac-bar');
+      if (bar) { bar.style.transition = 'none'; bar.style.width = '0'; }
+    }
+  }
+
+  function showAcNotice(msg, autoHideMs = 3200) {
+    const el = ensureAcToast();
+    clearTimeout(AC_STATE.hideTimer);
+    el.innerHTML = '<div class="agy-ac-msg">' + esc(msg) + '</div>' +
+      '<div class="agy-ac-acts"><button type="button" class="agy-ac-btn" data-ac-close>×</button></div>';
+    const closeBtn = el.querySelector('[data-ac-close]');
+    if (closeBtn) closeBtn.addEventListener('click', () => hideAcToast());
+    el.classList.add('on');
+    if (autoHideMs > 0) {
+      AC_STATE.hideTimer = setTimeout(hideAcToast, autoHideMs);
+    }
+  }
+
+  function cancelAutoCompact(notice) {
+    if (AC_STATE.pendingTimer) {
+      clearTimeout(AC_STATE.pendingTimer);
+      AC_STATE.pendingTimer = null;
+    }
+    const hadPending = !!AC_STATE.pending;
+    AC_STATE.pending = null;
+    if (notice && hadPending) showAcNotice(notice, 2600);
+    else if (hadPending) hideAcToast();
+  }
+
+  function modelFamily(raw) {
+    const s = String(raw || '').trim().replace(/\s+/g, ' ');
+    return s
+      .replace(/\s*\((?:extra\s+high|xhigh|extra|low|medium|high|max|minimal|fast|thinking)\)\s*$/i, '')
+      .replace(/\s+(?:extra\s+high|xhigh|extra|low|medium|high|max|minimal)\s*$/i, '')
+      .trim()
+      .toLowerCase();
+  }
+
+  function readActiveModel() {
+    const lbl = document.querySelector('[data-testid="model-selector-trigger-label"]');
+    if (lbl && lbl.textContent) {
+      const t = lbl.textContent.replace(/\s+/g, ' ').trim();
+      if (t) return t;
+    }
+    const btn = document.querySelector('[data-testid="model-selector-trigger"]');
+    if (!btn) return '';
+    const aria = btn.getAttribute('aria-label') || '';
+    const m = /current:\s*(.+)$/i.exec(aria);
+    if (m && m[1]) return m[1].replace(/\s+/g, ' ').trim();
+    return (btn.textContent || '').replace(/\s+/g, ' ').trim();
+  }
+
+  function getComposerBox() {
+    const box = document.querySelector('[data-testid="agent-input-box"]') || document.querySelector('.surface-composer-card');
+    if (!box) return null;
+    const editor = box.querySelector('[data-lexical-editor="true"][contenteditable="true"]')
+      || box.querySelector('[contenteditable="true"][role="combobox"]')
+      || box.querySelector('[contenteditable="true"][role="textbox"]');
+    return { box, editor };
+  }
+
+  function getComposerText(editor) {
+    if (!editor) return '';
+    return String(editor.textContent || '').replace(/\u200b/g, '').trim();
+  }
+
+  function isAgentBusy(box) {
+    const scope = box || document.querySelector('[data-testid="agent-input-box"]') || document.querySelector('.surface-composer-card');
+    if (!scope) return false;
+    const btns = scope.querySelectorAll('button');
+    for (const b of btns) {
+      if (!b.isConnected || b.getBoundingClientRect().width <= 0) continue;
+      const aria = String(b.getAttribute('aria-label') || '');
+      const tid = String(b.getAttribute('data-testid') || '');
+      if (/voice|memo|record/i.test(aria + ' ' + tid)) continue;
+      if (/\b(stop|cancel|interrupt)\b/i.test(aria) || /(stop|cancel)/i.test(tid)) return true;
+    }
+    return false;
+  }
+
+  function findComposerSendButton(box) {
+    const scope = box || document;
+    const list = scope.querySelectorAll('[data-testid="send-button"], button[aria-label="Send message"], button[aria-label="Send"]');
+    for (const b of list) {
+      if (b.isConnected && !b.disabled && b.getAttribute('aria-disabled') !== 'true' && b.getBoundingClientRect().width > 0) {
+        return b;
+      }
+    }
+    return null;
+  }
+
+  async function waitForComposerSendButton(box, timeoutMs = 900) {
+    const deadline = performance.now() + timeoutMs;
+    let btn = findComposerSendButton(box);
+    while (!btn && performance.now() < deadline) {
+      await new Promise((r) => setTimeout(r, 50));
+      btn = findComposerSendButton(box);
+    }
+    return btn;
+  }
+
+  function findCompactMenuOption() {
+    const opts = document.querySelectorAll('[role="option"], [role="menuitem"]');
+    for (const el of opts) {
+      if (!el.isConnected || el.closest('#' + ROOT_ID) || el.closest('#' + SIDE_ID) || el.closest('#' + TOAST_ID)) continue;
+      const r = el.getBoundingClientRect();
+      if (r.width <= 0 || r.height <= 0) continue;
+      const txt = String(el.textContent || '').replace(/\s+/g, ' ').trim();
+      if (/^\/?compact(\s|$)/i.test(txt)) return el;
+    }
+    return null;
+  }
+
+  function dispatchEnter(el) {
+    const opts = { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true, cancelable: true };
+    el.dispatchEvent(new KeyboardEvent('keydown', opts));
+    el.dispatchEvent(new KeyboardEvent('keypress', opts));
+    el.dispatchEvent(new KeyboardEvent('keyup', opts));
+  }
+
+  async function runCompactNow(reasonInfo) {
+    if (AC_STATE.sending) return;
+    if (AC_STATE.pendingTimer) {
+      clearTimeout(AC_STATE.pendingTimer);
+      AC_STATE.pendingTimer = null;
+    }
+    AC_STATE.pending = null;
+    const cid = currentConvId();
+    if (!cid || (reasonInfo && cid !== reasonInfo.convId)) {
+      hideAcToast();
+      return;
+    }
+    const comp = getComposerBox();
+    if (!comp || !comp.editor) {
+      showAcNotice(trAc('未找到聊天输入框，已跳过自动 /compact'), 3000);
+      return;
+    }
+    if (isAgentBusy(comp.box)) {
+      showAcNotice(trAc('当前生成中，已跳过自动 /compact'), 3000);
+      return;
+    }
+    if (getComposerText(comp.editor)) {
+      showAcNotice(trAc('输入框已有草稿，已跳过自动 /compact'), 3200);
+      return;
+    }
+
+    AC_STATE.sending = true;
+    AC_STATE.lastCompactAt = Date.now();
+    try {
+      const ed = comp.editor;
+      ed.focus();
+      const sel = window.getSelection();
+      if (sel) {
+        const range = document.createRange();
+        range.selectNodeContents(ed);
+        range.collapse(false);
+        sel.removeAllRanges();
+        sel.addRange(range);
+      }
+      let inserted = false;
+      try { inserted = document.execCommand('insertText', false, '/compact'); } catch { inserted = false; }
+      if (!inserted) {
+        ed.dispatchEvent(new InputEvent('beforeinput', { bubbles: true, cancelable: true, inputType: 'insertText', data: '/compact' }));
+        ed.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: '/compact' }));
+      }
+
+      await new Promise((r) => setTimeout(r, 180));
+      // 若弹出斜杠命令菜单，先选择 /compact 项
+      const opt = findCompactMenuOption();
+      if (opt) {
+        try { opt.click(); } catch { dispatchEnter(ed); }
+        await new Promise((r) => setTimeout(r, 220));
+      }
+
+      // 若仍在输入框中（未自动提交），等待可见发送按钮并点击，兜底按 Enter
+      if (getComposerText(ed)) {
+        const sendBtn = await waitForComposerSendButton(comp.box, 900);
+        if (sendBtn) {
+          sendBtn.click();
+          await new Promise((r) => setTimeout(r, 260));
+        } else {
+          dispatchEnter(ed);
+          await new Promise((r) => setTimeout(r, 260));
+        }
+      }
+
+      if (!getComposerText(ed)) {
+        showAcNotice(trAc('已自动发送 /compact') + (reasonInfo ? ' (' + reasonInfo.from + ' → ' + reasonInfo.to + ')' : ''), 3200);
+      } else {
+        showAcNotice(trAc('已填入 /compact，请按 Enter 发送'), 4000);
+      }
+    } catch (e) {
+      showAcNotice(trAc('自动 /compact 失败，请手动执行'), 3500);
+    } finally {
+      AC_STATE.sending = false;
+    }
+  }
+
+  function scheduleAutoCompact(convId, fromModel, toModel) {
+    cancelAutoCompact();
+    if (!AC_ENABLED) return;
+    if (AC_SCOPE === 'family' && modelFamily(fromModel) === modelFamily(toModel)) return;
+    if (Date.now() - AC_STATE.lastCompactAt < AC_COOLDOWN_MS) return;
+
+    const sess = sessionById(convId);
+    const used = sess && sess.context && Number.isFinite(sess.context.used) ? sess.context.used : null;
+    if (AC_MIN_TOKENS > 0 && used !== null && used < AC_MIN_TOKENS) {
+      showAcNotice(trAc('模型已切换，当前上下文低于阈值，跳过 /compact') + ' (' + fn(used) + ' < ' + fn(AC_MIN_TOKENS) + ')', 3000);
+      return;
+    }
+
+    const comp = getComposerBox();
+    if (!comp || !comp.editor) return;
+    if (isAgentBusy(comp.box)) {
+      showAcNotice(trAc('模型已切换，当前生成中暂缓 /compact'), 3200);
+      return;
+    }
+    if (getComposerText(comp.editor)) {
+      showAcNotice(trAc('模型已切换，输入框非空，已跳过 /compact'), 3500);
+      return;
+    }
+
+    const info = { convId, from: fromModel, to: toModel };
+    AC_STATE.pending = info;
+    const el = ensureAcToast();
+    clearTimeout(AC_STATE.hideTimer);
+    el.innerHTML =
+      '<div class="agy-ac-msg">' + esc(trAc('模型已切换')) + '：<b>' + esc(fromModel) + ' → ' + esc(toModel) + '</b> · ' +
+        esc(trAc('2s 后自动 /compact')) + '</div>' +
+      '<div class="agy-ac-acts">' +
+        '<button type="button" class="agy-ac-btn pri" data-ac-now>' + esc(trAc('立即')) + '</button>' +
+        '<button type="button" class="agy-ac-btn" data-ac-cancel>' + esc(trAc('取消')) + '</button>' +
+      '</div>' +
+      '<div class="agy-ac-bar"></div>';
+    el.querySelector('[data-ac-now]')?.addEventListener('click', () => runCompactNow(info));
+    el.querySelector('[data-ac-cancel]')?.addEventListener('click', () => cancelAutoCompact(trAc('已取消自动 /compact')));
+    el.classList.add('on');
+    const bar = el.querySelector('.agy-ac-bar');
+    if (bar) {
+      bar.style.transition = 'none';
+      bar.style.width = '100%';
+      requestAnimationFrame(() => {
+        bar.style.transition = 'width ' + AC_COUNTDOWN_MS + 'ms linear';
+        bar.style.width = '0%';
+      });
+    }
+
+    AC_STATE.pendingTimer = setTimeout(() => {
+      AC_STATE.pendingTimer = null;
+      if (!AC_STATE.pending) return;
+      runCompactNow(info);
+    }, AC_COUNTDOWN_MS);
+  }
+
+  function checkModelSwitch() {
+    const cid = currentConvId();
+    if (!cid) {
+      if (AC_STATE.convId) {
+        AC_STATE.convId = null;
+        AC_STATE.lastModel = '';
+        cancelAutoCompact();
+      }
+      return;
+    }
+
+    // 切换会话不算切换模型：重置基线并等待路由稳定
+    if (cid !== AC_STATE.convId) {
+      AC_STATE.convId = cid;
+      AC_STATE.lastModel = '';
+      AC_STATE.settleUntil = Date.now() + AC_SETTLE_MS;
+      cancelAutoCompact();
+      return;
+    }
+
+    // 若倒计时期间用户开始输入，自动取消以免覆盖草稿
+    if (AC_STATE.pending) {
+      const comp = getComposerBox();
+      if (!comp || !comp.editor || getComposerText(comp.editor) || isAgentBusy(comp.box)) {
+        cancelAutoCompact(trAc('检测到输入或生成，已取消自动 /compact'));
+      }
+    }
+
+    const cur = readActiveModel();
+    if (!cur) return;
+    if (Date.now() < AC_STATE.settleUntil) {
+      AC_STATE.lastModel = cur;
+      return;
+    }
+    if (!AC_STATE.lastModel) {
+      AC_STATE.lastModel = cur;
+      return;
+    }
+    if (cur === AC_STATE.lastModel) return;
+
+    const prev = AC_STATE.lastModel;
+    AC_STATE.lastModel = cur;
+
+    // 若倒计时期间用户又切回了原模型，直接取消
+    if (AC_STATE.pending && cur === AC_STATE.pending.from) {
+      cancelAutoCompact(trAc('已切回原模型，取消自动 /compact'));
+      return;
+    }
+
+    scheduleAutoCompact(cid, prev, cur);
+  }
+
+  const modelMo = new MutationObserver(() => checkModelSwitch());
+  function bindModelObserver() {
+    const trigger = document.querySelector('[data-testid="model-selector-trigger"]');
+    if (!trigger || trigger === AC_STATE.observedTrigger) return;
+    modelMo.disconnect();
+    AC_STATE.observedTrigger = trigger;
+    modelMo.observe(trigger, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['aria-label'] });
+  }
+  bindModelObserver();
+  checkModelSwitch();
+
+  const onComposerInput = (e) => {
+    if (!AC_STATE.pending) return;
+    if (e.target && e.target.closest && e.target.closest('[data-testid="agent-input-box"], .surface-composer-card')) {
+      cancelAutoCompact(trAc('检测到输入，已取消自动 /compact'));
+    }
+  };
+  document.addEventListener('beforeinput', onComposerInput, true);
+  cleanups.push(() => document.removeEventListener('beforeinput', onComposerInput, true));
+  cleanups.push(() => { modelMo.disconnect(); cancelAutoCompact(); });
+
   let lastPath = location.pathname;
   timers.push(setInterval(() => {
     if (location.pathname !== lastPath) {
@@ -2543,14 +2978,19 @@ body.theme-dark .agy-cmd-tag,body[class*="theme-dark"] .agy-cmd-tag{background:r
       mountSideCard();
       mountHomeCard();
     }
-  }, 700));
-  timers.push(setTimeout(() => { mountSideCard(); mountHomeCard(); }, 200));
+    bindModelObserver();
+    checkModelSwitch();
+  }, 600));
+  timers.push(setTimeout(() => { mountSideCard(); mountHomeCard(); bindModelObserver(); checkModelSwitch(); }, 200));
 
   window.__agyCtxDispose = function () {
     mo.disconnect();
+    modelMo.disconnect();
+    cancelAutoCompact();
+    hideAcToast();
     timers.forEach((t) => { clearInterval(t); clearTimeout(t); });
     cleanups.forEach((f) => { try { f(); } catch (e) { /* ignore */ } });
-    [ROOT_ID, ITEM_ID, SIDE_ID, HOME_ID, TIP_ID, STYLE_ID].forEach((id) => { const n = document.getElementById(id); if (n) n.remove(); });
+    [ROOT_ID, ITEM_ID, SIDE_ID, HOME_ID, TIP_ID, TOAST_ID, STYLE_ID].forEach((id) => { const n = document.getElementById(id); if (n) n.remove(); });
     delete window.__agyCtxUpdate;
     delete window.__agyCtxOpen;
     delete window.__agyCtxVer;
