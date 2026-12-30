@@ -2608,7 +2608,10 @@ body.theme-dark .agy-cmd-tag,body[class*="theme-dark"] .agy-cmd-tag{background:r
      ========================================================================== */
   const AC_COUNTDOWN_MS = 2000;
   const AC_COOLDOWN_MS = 15000;
-  const AC_SETTLE_MS = 1000;
+  const AC_SETTLE_MS = 2500;
+  const AC_INTENT_OPEN_MS = 30000;
+  const AC_INTENT_PICK_MS = 2500;
+  const AC_MENU_SEL = '[role="menu"], [role="listbox"], [data-radix-popper-content-wrapper], [data-floating-ui-portal], [data-testid*="model-option"], [data-testid*="model-selector-menu"], [data-testid*="model-selector-item"]';
   const AC_STATE = {
     convId: null,
     lastModel: '',
@@ -2619,7 +2622,23 @@ body.theme-dark .agy-cmd-tag,body[class*="theme-dark"] .agy-cmd-tag{background:r
     pending: null,
     sending: false,
     observedTrigger: null,
+    observedExpanded: false,
+    intentConvId: null,
+    intentFromModel: '',
+    intentArmed: false,
+    intentMenuOpen: false,
+    intentPicked: false,
+    intentUntil: 0,
   };
+
+  function clearAcIntent() {
+    AC_STATE.intentConvId = null;
+    AC_STATE.intentFromModel = '';
+    AC_STATE.intentArmed = false;
+    AC_STATE.intentMenuOpen = false;
+    AC_STATE.intentPicked = false;
+    AC_STATE.intentUntil = 0;
+  }
 
   function trAc(s) {
     try { return (window.__agyI18n && typeof window.__agyI18n.t === 'function') ? window.__agyI18n.t(s) : s; }
@@ -2683,15 +2702,19 @@ body.theme-dark .agy-cmd-tag,body[class*="theme-dark"] .agy-cmd-tag{background:r
   }
 
   function readActiveModel() {
+    const btn = document.querySelector('[data-testid="model-selector-trigger"]');
+    if (btn) {
+      const dataLbl = (btn.getAttribute('data-model-label') || '').replace(/\s+/g, ' ').trim();
+      if (dataLbl) return dataLbl;
+    }
     const lbl = document.querySelector('[data-testid="model-selector-trigger-label"]');
     if (lbl && lbl.textContent) {
       const t = lbl.textContent.replace(/\s+/g, ' ').trim();
       if (t) return t;
     }
-    const btn = document.querySelector('[data-testid="model-selector-trigger"]');
     if (!btn) return '';
     const aria = btn.getAttribute('aria-label') || '';
-    const m = /current:\s*(.+)$/i.exec(aria);
+    const m = /current:\s*([^.]+?)(?:\.|$)/i.exec(aria);
     if (m && m[1]) return m[1].replace(/\s+/g, ' ').trim();
     return (btn.textContent || '').replace(/\s+/g, ' ').trim();
   }
@@ -2870,9 +2893,10 @@ body.theme-dark .agy-cmd-tag,body[class*="theme-dark"] .agy-cmd-tag{background:r
     if (AC_SCOPE === 'family' && modelFamily(fromModel) === modelFamily(toModel)) return;
     if (Date.now() - AC_STATE.lastCompactAt < AC_COOLDOWN_MS) return;
 
-    const sess = sessionById(convId);
+    const sess = sessionById(convId) || sessionDataCache.get(convId) || null;
     const used = sess && sess.context && Number.isFinite(sess.context.used) ? sess.context.used : null;
-    if (AC_MIN_TOKENS > 0 && used !== null && used < AC_MIN_TOKENS) {
+    if (AC_MIN_TOKENS > 0 && used === null) return;
+    if (AC_MIN_TOKENS > 0 && used < AC_MIN_TOKENS) {
       showAcNotice(trAc('模型已切换，当前上下文低于阈值，跳过 /compact') + ' (' + fn(used) + ' < ' + fn(AC_MIN_TOKENS) + ')', 3000);
       return;
     }
@@ -2921,23 +2945,45 @@ body.theme-dark .agy-cmd-tag,body[class*="theme-dark"] .agy-cmd-tag{background:r
   }
 
   function checkModelSwitch() {
+    const now = Date.now();
     const cid = currentConvId();
     if (!cid) {
       if (AC_STATE.convId) {
         AC_STATE.convId = null;
         AC_STATE.lastModel = '';
+        clearAcIntent();
         cancelAutoCompact();
       }
       return;
     }
 
-    // 切换会话不算切换模型：重置基线并等待路由稳定
+    // 切换会话不算切换模型：重置基线、清空用户切换意图并等待路由稳定
     if (cid !== AC_STATE.convId) {
       AC_STATE.convId = cid;
       AC_STATE.lastModel = '';
-      AC_STATE.settleUntil = Date.now() + AC_SETTLE_MS;
+      AC_STATE.settleUntil = now + AC_SETTLE_MS;
+      clearAcIntent();
       cancelAutoCompact();
       return;
+    }
+
+    // 追踪触发按钮的 aria-expanded，辅助判断用户是否打开并选择了菜单项
+    const trigger = document.querySelector('[data-testid="model-selector-trigger"]');
+    const isExpanded = Boolean(trigger && trigger.getAttribute('aria-expanded') === 'true');
+    if (AC_STATE.intentArmed && AC_STATE.intentConvId === cid) {
+      if (isExpanded && !AC_STATE.observedExpanded) {
+        AC_STATE.intentMenuOpen = true;
+      } else if (!isExpanded && AC_STATE.observedExpanded && AC_STATE.intentMenuOpen) {
+        AC_STATE.intentMenuOpen = false;
+        AC_STATE.intentPicked = true;
+        AC_STATE.intentUntil = Math.min(Math.max(AC_STATE.intentUntil, now + 2000), now + AC_INTENT_PICK_MS);
+      }
+    }
+    AC_STATE.observedExpanded = isExpanded;
+
+    // 意图窗口过期后自动失效，避免任何后台异步刷新误触发 /compact
+    if (AC_STATE.intentArmed && (AC_STATE.intentConvId !== cid || now > AC_STATE.intentUntil)) {
+      clearAcIntent();
     }
 
     // 若倒计时期间用户开始输入，自动取消以免覆盖草稿
@@ -2950,7 +2996,7 @@ body.theme-dark .agy-cmd-tag,body[class*="theme-dark"] .agy-cmd-tag{background:r
 
     const cur = readActiveModel();
     if (!cur) return;
-    if (Date.now() < AC_STATE.settleUntil) {
+    if (now < AC_STATE.settleUntil) {
       AC_STATE.lastModel = cur;
       return;
     }
@@ -2965,11 +3011,24 @@ body.theme-dark .agy-cmd-tag,body[class*="theme-dark"] .agy-cmd-tag{background:r
 
     // 若倒计时期间用户又切回了原模型，直接取消
     if (AC_STATE.pending && cur === AC_STATE.pending.from) {
+      clearAcIntent();
       cancelAutoCompact(trAc('已切回原模型，取消自动 /compact'));
       return;
     }
 
-    scheduleAutoCompact(cid, prev, cur);
+    // 严格用户意图门禁：仅当用户在当前会话内主动打开模型菜单并选择后才触发自动 /compact
+    // 会话切换后的异步标签刷新、窗口恢复、重载或被动同步一律静默更新基线，绝不触发压缩
+    const hasValidIntent =
+      AC_STATE.intentArmed &&
+      AC_STATE.intentPicked &&
+      AC_STATE.intentConvId === cid &&
+      now <= AC_STATE.intentUntil;
+    if (!hasValidIntent) return;
+
+    const fromModel = AC_STATE.intentFromModel || prev;
+    clearAcIntent();
+    if (cur === fromModel) return;
+    scheduleAutoCompact(cid, fromModel, cur);
   }
 
   const modelMo = new MutationObserver(() => checkModelSwitch());
@@ -2978,10 +3037,62 @@ body.theme-dark .agy-cmd-tag,body[class*="theme-dark"] .agy-cmd-tag{background:r
     if (!trigger || trigger === AC_STATE.observedTrigger) return;
     modelMo.disconnect();
     AC_STATE.observedTrigger = trigger;
-    modelMo.observe(trigger, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['aria-label'] });
+    AC_STATE.observedExpanded = trigger.getAttribute('aria-expanded') === 'true';
+    modelMo.observe(trigger, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['aria-label', 'data-model-label', 'aria-expanded'] });
   }
   bindModelObserver();
   checkModelSwitch();
+
+  const armModelIntent = (cid) => {
+    AC_STATE.intentConvId = cid;
+    AC_STATE.intentFromModel = readActiveModel() || AC_STATE.lastModel;
+    AC_STATE.intentArmed = true;
+    AC_STATE.intentMenuOpen = false;
+    AC_STATE.intentPicked = false;
+    AC_STATE.intentUntil = Date.now() + AC_INTENT_OPEN_MS;
+  };
+  const onAcPointerDown = (e) => {
+    const target = e.target;
+    if (!target || !target.closest) return;
+    const cid = currentConvId();
+    if (!cid) return;
+    if (target.closest('[data-testid="model-selector-trigger"]')) {
+      armModelIntent(cid);
+      return;
+    }
+    if (AC_STATE.intentArmed && AC_STATE.intentConvId === cid && target.closest(AC_MENU_SEL)) {
+      AC_STATE.intentPicked = true;
+      AC_STATE.intentUntil = Date.now() + AC_INTENT_PICK_MS;
+      return;
+    }
+    if (AC_STATE.intentArmed) {
+      clearAcIntent();
+    }
+  };
+  const onAcKeyDown = (e) => {
+    const cid = currentConvId();
+    if (!cid) return;
+    if (e.key === 'Escape') {
+      if (AC_STATE.intentArmed) clearAcIntent();
+      return;
+    }
+    const target = e.target;
+    if (!target || !target.closest) return;
+    if (target.closest('[data-testid="model-selector-trigger"]') && (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+      armModelIntent(cid);
+      return;
+    }
+    if (AC_STATE.intentArmed && AC_STATE.intentConvId === cid && target.closest(AC_MENU_SEL) && (e.key === 'Enter' || e.key === ' ')) {
+      AC_STATE.intentPicked = true;
+      AC_STATE.intentUntil = Date.now() + AC_INTENT_PICK_MS;
+    }
+  };
+  document.addEventListener('pointerdown', onAcPointerDown, true);
+  document.addEventListener('keydown', onAcKeyDown, true);
+  cleanups.push(() => {
+    document.removeEventListener('pointerdown', onAcPointerDown, true);
+    document.removeEventListener('keydown', onAcKeyDown, true);
+  });
 
   const onComposerInput = (e) => {
     if (!AC_STATE.pending) return;
@@ -2991,7 +3102,7 @@ body.theme-dark .agy-cmd-tag,body[class*="theme-dark"] .agy-cmd-tag{background:r
   };
   document.addEventListener('beforeinput', onComposerInput, true);
   cleanups.push(() => document.removeEventListener('beforeinput', onComposerInput, true));
-  cleanups.push(() => { modelMo.disconnect(); cancelAutoCompact(); });
+  cleanups.push(() => { modelMo.disconnect(); clearAcIntent(); cancelAutoCompact(); });
 
   let lastPath = location.pathname;
   timers.push(setInterval(() => {
