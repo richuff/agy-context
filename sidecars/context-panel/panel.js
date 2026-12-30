@@ -575,7 +575,7 @@
 #${SIDE_ID}{--c-accent:var(--primary,#3b82f6);--c-card:color-mix(in srgb,var(--card,var(--background,#fff)) 72%,transparent);--c-soft:color-mix(in srgb,var(--card,var(--background,#fff)) 55%,transparent);--c-hover:color-mix(in srgb,var(--foreground,#15171c) 7%,transparent);--c-line:var(--border,color-mix(in srgb,var(--foreground,#15171c) 10%,transparent));--c-track:color-mix(in srgb,var(--foreground,#15171c) 10%,transparent);--c-heat0:color-mix(in srgb,var(--foreground,#15171c) 10%,transparent);--c-fg:var(--foreground,#15171c);--c-fg2:color-mix(in srgb,var(--foreground,#15171c) 82%,transparent);--c-mut:color-mix(in srgb,var(--foreground,#15171c) 60%,transparent);--c-dim:color-mix(in srgb,var(--foreground,#15171c) 48%,transparent);width:100%!important;max-width:36rem!important;box-sizing:border-box!important;min-width:0!important;align-self:stretch!important;margin:0 auto 10px!important;flex:0 0 auto!important;container-type:inline-size}
 #${SIDE_ID} .agy-sd{width:100%!important;max-width:100%!important;box-sizing:border-box!important;min-width:0!important;display:flex!important;flex-direction:column!important;gap:9px!important}
 /* 折叠标题栏：默认只显示这一行，点击展开/收起完整内容 */
-#${SIDE_ID} .agy-sd-bar{display:flex!important;align-items:center!important;gap:7px!important;width:100%!important;max-width:100%!important;box-sizing:border-box!important;min-width:0!important;background:color-mix(in srgb,var(--card,var(--background,#fff)) 76%,transparent)!important;backdrop-filter:blur(10px)!important;-webkit-backdrop-filter:blur(10px)!important;border:1px solid var(--c-line)!important;border-radius:9px!important;padding:8px 10px!important;font:inherit!important;font-size:11.5px!important;font-weight:650!important;color:var(--c-fg)!important;text-align:left!important;cursor:pointer!important;transition:border-color .12s,background .12s!important}
+#${SIDE_ID} .agy-sd-bar{display:flex!important;align-items:center!important;gap:7px!important;width:100%!important;max-width:100%!important;box-sizing:border-box!important;min-width:0!important;background:color-mix(in srgb,var(--card,var(--background,#fff)) 88%,transparent)!important;border:1px solid var(--c-line)!important;border-radius:9px!important;padding:8px 10px!important;font:inherit!important;font-size:11.5px!important;font-weight:650!important;color:var(--c-fg)!important;text-align:left!important;cursor:pointer!important;transition:border-color .12s,background .12s!important}
 #${SIDE_ID} .agy-sd-bar:hover{border-color:color-mix(in srgb,var(--c-accent) 55%,transparent)!important;color:var(--c-accent)!important}
 #${SIDE_ID} .agy-sd-caret{flex:0 0 auto!important;font-size:10px!important;color:var(--c-mut)!important;transition:transform .15s!important;display:inline-block!important}
 #${SIDE_ID} .agy-sd-bar.open .agy-sd-caret{transform:rotate(90deg)!important}
@@ -606,13 +606,13 @@
   #${SIDE_ID} .agy-sd-kpis{grid-template-columns:1fr!important}
 }
 
-#${SIDE_ID} .agy-sd-k{background:color-mix(in srgb,var(--card,var(--background,#fff)) 76%,transparent)!important;backdrop-filter:blur(10px)!important;-webkit-backdrop-filter:blur(10px)!important;border:1px solid var(--c-line)!important;border-radius:9px!important;padding:8px 10px!important;cursor:default!important;transition:all .15s!important;box-sizing:border-box!important;min-width:0!important;overflow:hidden!important}
+#${SIDE_ID} .agy-sd-k{background:color-mix(in srgb,var(--card,var(--background,#fff)) 88%,transparent)!important;border:1px solid var(--c-line)!important;border-radius:9px!important;padding:8px 10px!important;cursor:default!important;transition:all .15s!important;box-sizing:border-box!important;min-width:0!important;overflow:hidden!important}
 #${SIDE_ID} .agy-sd-k:hover{background:color-mix(in srgb,var(--card,var(--background,#fff)) 90%,transparent)!important;border-color:color-mix(in srgb,var(--c-accent) 32%,transparent)!important;box-shadow:0 4px 14px rgba(16,18,24,.06)!important;transform:translateY(-1px)!important}
 #${SIDE_ID} .agy-sd-kv{font-size:16px!important;font-weight:720!important;letter-spacing:-.4px!important;line-height:1.2!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important}
 #${SIDE_ID} .agy-sd-kv.acc{background:linear-gradient(135deg,var(--primary,#3b82f6),color-mix(in srgb,var(--primary,#8b5cf6) 72%,var(--foreground,#8b5cf6)))!important;-webkit-background-clip:text!important;background-clip:text!important;-webkit-text-fill-color:transparent!important}
 #${SIDE_ID} .agy-sd-kl{font-size:10px!important;color:var(--c-mut)!important;margin-top:1px!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important}
 #${SIDE_ID} .agy-sd-kd{font-size:9.5px!important;color:var(--c-dim)!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important}
-#${SIDE_ID} .agy-sd-card{background:var(--c-card)!important;backdrop-filter:blur(10px)!important;-webkit-backdrop-filter:blur(10px)!important;border:1px solid var(--c-line)!important;border-radius:10px!important;padding:10px 11px!important;width:100%!important;max-width:100%!important;box-sizing:border-box!important;box-shadow:none!important}
+#${SIDE_ID} .agy-sd-card{background:var(--c-card)!important;border:1px solid var(--c-line)!important;border-radius:10px!important;padding:10px 11px!important;width:100%!important;max-width:100%!important;box-sizing:border-box!important;box-shadow:none!important}
 #${SIDE_ID} .agy-sd-ch{display:flex!important;align-items:center!important;justify-content:space-between!important;margin-bottom:8px!important}
 #${SIDE_ID} .agy-sd-ct{font-size:11.5px!important;font-weight:650!important;display:flex!important;align-items:center!gap:5px!important}
 #${SIDE_ID} .agy-sd-ct .agy-ic{width:13px!important;height:13px!important;flex-basis:13px!important;color:var(--c-mut)!important}
@@ -636,11 +636,11 @@
 #${SIDE_ID} .agy-stk{height:8px;margin-bottom:6px;width:100%!important;box-sizing:border-box!important}
 #${SIDE_ID} .agy-sd-leg2{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:0 6px}
 /* ---- 侧边面板：卡片与列表自适应 ---- */
-#${SIDE_ID} .agy-card{grid-column:1/-1!important;padding:10px 11px!important;border-radius:10px!important;width:100%!important;max-width:100%!important;box-sizing:border-box!important;min-width:0!important;overflow:hidden!important;background:var(--c-card)!important;backdrop-filter:blur(10px)!important;-webkit-backdrop-filter:blur(10px)!important;border:1px solid var(--c-line)!important;box-shadow:none!important}
-#${SIDE_ID} select,#${SIDE_ID} input[type="text"],#${SIDE_ID} input[type="search"]{background:color-mix(in srgb,var(--background,#fff) 28%,transparent)!important;border:1px solid var(--c-line)!important;color:var(--c-fg)!important;backdrop-filter:blur(8px)!important;-webkit-backdrop-filter:blur(8px)!important}
+#${SIDE_ID} .agy-card{grid-column:1/-1!important;padding:10px 11px!important;border-radius:10px!important;width:100%!important;max-width:100%!important;box-sizing:border-box!important;min-width:0!important;overflow:hidden!important;background:var(--c-card)!important;border:1px solid var(--c-line)!important;box-shadow:none!important}
+#${SIDE_ID} select,#${SIDE_ID} input[type="text"],#${SIDE_ID} input[type="search"]{background:color-mix(in srgb,var(--background,#fff) 78%,transparent)!important;border:1px solid var(--c-line)!important;color:var(--c-fg)!important}
 #${SIDE_ID} .agy-steps-wrap{background:transparent!important;border-color:var(--c-line)!important}
-#${SIDE_ID} .agy-steps-tbl thead th{background:color-mix(in srgb,var(--background,#fff) 55%,transparent)!important;backdrop-filter:blur(10px)!important;-webkit-backdrop-filter:blur(10px)!important}
-#${SIDE_ID} .agy-sd-btn{background:color-mix(in srgb,var(--background,#fff) 28%,transparent)!important;border-color:var(--c-line)!important;color:var(--c-fg2)!important;backdrop-filter:blur(8px)!important;-webkit-backdrop-filter:blur(8px)!important}
+#${SIDE_ID} .agy-steps-tbl thead th{background:color-mix(in srgb,var(--background,#fff) 92%,transparent)!important}
+#${SIDE_ID} .agy-sd-btn{background:color-mix(in srgb,var(--background,#fff) 78%,transparent)!important;border-color:var(--c-line)!important;color:var(--c-fg2)!important}
 #${SIDE_ID} .agy-sd-btn:hover{background:color-mix(in srgb,var(--background,#fff) 48%,transparent)!important}
 #${SIDE_ID} .agy-card-h{margin-bottom:8px;gap:6px}
 #${SIDE_ID} .agy-card-t{font-size:10.5px}
@@ -670,12 +670,12 @@
 #${HOME_ID} .agy-hm-wrap{background:transparent;border:none;box-shadow:none;padding:0;display:flex;flex-direction:column;gap:10px}
 #${HOME_ID} .agy-hm-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
 @container (max-width:520px){#${HOME_ID} .agy-hm-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
-#${HOME_ID} .agy-hm-k{background:color-mix(in srgb,var(--background,#fff) 28%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid color-mix(in srgb,var(--foreground,#15171c) 10%,transparent);border-radius:12px;padding:10px 14px;min-width:0;transition:background .15s,border-color .15s}
-#${HOME_ID} .agy-hm-k:hover{background:color-mix(in srgb,var(--background,#fff) 44%,transparent);border-color:color-mix(in srgb,var(--foreground,#15171c) 16%,transparent)}
+#${HOME_ID} .agy-hm-k{background:color-mix(in srgb,var(--background,#fff) 78%,transparent);border:1px solid color-mix(in srgb,var(--foreground,#15171c) 10%,transparent);border-radius:12px;padding:10px 14px;min-width:0;transition:background .15s,border-color .15s}
+#${HOME_ID} .agy-hm-k:hover{background:color-mix(in srgb,var(--background,#fff) 88%,transparent);border-color:color-mix(in srgb,var(--foreground,#15171c) 16%,transparent)}
 #${HOME_ID} .agy-hm-kv{font-size:18px;font-weight:700;letter-spacing:-.35px;line-height:1.15;color:var(--foreground,var(--c-fg));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #${HOME_ID} .agy-hm-kv.acc{background:linear-gradient(135deg,var(--primary,#3b82f6),color-mix(in srgb,var(--primary,#8b5cf6) 72%,var(--foreground,#8b5cf6)));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
 #${HOME_ID} .agy-hm-kl{font-size:10.5px;font-weight:500;color:var(--c-mut);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#${HOME_ID} .agy-card{background:color-mix(in srgb,var(--background,#fff) 24%,transparent)!important;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);padding:12px 16px!important;border-radius:14px!important;border:1px solid color-mix(in srgb,var(--foreground,#15171c) 10%,transparent)!important;box-shadow:none!important;overflow:visible!important}
+#${HOME_ID} .agy-card{background:color-mix(in srgb,var(--background,#fff) 78%,transparent)!important;padding:12px 16px!important;border-radius:14px!important;border:1px solid color-mix(in srgb,var(--foreground,#15171c) 10%,transparent)!important;box-shadow:none!important;overflow:visible!important}
 #${HOME_ID} .agy-ch{margin-bottom:10px;gap:8px;align-items:center}
 #${HOME_ID} .agy-ct{font-size:12px;font-weight:600;color:var(--foreground,var(--c-fg))}
 #${HOME_ID} .agy-cx{display:flex;align-items:center;gap:6px;flex-wrap:nowrap}
@@ -733,7 +733,6 @@
   background:color-mix(in srgb,var(--card,var(--c-card,#fff)) 90%,transparent);color:var(--foreground,var(--c-fg,#15171c));
   border:1px solid var(--border,color-mix(in srgb,var(--foreground,#15171c) 14%,transparent));
   box-shadow:0 12px 32px rgba(16,18,24,.16),0 2px 6px rgba(16,18,24,.06);
-  backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
   font:12px/1.4 system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
   opacity:0;transition:opacity .16s ease,transform .16s ease;overflow:hidden}
 #${TOAST_ID}.on{display:flex;opacity:1;transform:translateX(-50%) translateY(0)}
@@ -2548,58 +2547,41 @@ body.theme-dark .agy-cmd-tag,body[class*="theme-dark"] .agy-cmd-tag{background:r
   const timers = [];
   let tries = 0;
   timers.push(setInterval(() => { tries++; if (mountMenuItem() || tries > 40) clearInterval(timers[0]); }, 400));
-  timers.push(setInterval(() => {
-    if (!document.getElementById(ITEM_ID)) mountMenuItem();
-  }, 2000));
   mountMenuItem();
 
-  timers.push(setInterval(() => {
-    if (!document.getElementById(SIDE_ID) && document.querySelector('[data-testid="side-panel-new-tab-view"]')) {
+  let lastPath = location.pathname;
+  let domReconcileTimer = null;
+  let reconcileHooks = null;
+  function reconcileDom() {
+    domReconcileTimer = null;
+    if (location.pathname !== lastPath) {
+      lastPath = location.pathname;
       mountSideCard();
-    }
-    if (document.querySelector('.agy-home') && !document.getElementById(HOME_ID)) {
       mountHomeCard();
+      if (reconcileHooks) reconcileHooks();
+      return;
     }
-  }, 1500));
+    if (!document.getElementById(ITEM_ID)) mountMenuItem();
+    const sideEl = document.getElementById(SIDE_ID);
+    if (!sideEl || !sideEl.isConnected) mountSideCard();
+    const homeEl = document.getElementById(HOME_ID);
+    if ((!homeEl || !homeEl.isConnected) && !currentConvId()) mountHomeCard();
+    else if (homeEl && currentConvId()) homeEl.remove();
+    if (reconcileHooks) reconcileHooks();
+  }
+  function scheduleDomReconcile(delay = 350) {
+    if (domReconcileTimer) return;
+    domReconcileTimer = setTimeout(reconcileDom, delay);
+  }
+  cleanups.push(() => { if (domReconcileTimer) { clearTimeout(domReconcileTimer); domReconcileTimer = null; } });
 
-  let sideTimer = null;
-  let homeTimer = null;
-  let menuTimer = null;
-  const mo = new MutationObserver((mutations) => {
-    let checkSide = false;
-    let checkHome = false;
-    for (const m of mutations) {
-      if (m.type === 'childList') {
-        for (const node of m.addedNodes) {
-          if (node.nodeType === 1) {
-            if (!checkSide && (
-              node.matches?.('[data-side-panel-body], [data-testid="side-panel-new-tab-view"]') ||
-              node.querySelector?.('[data-side-panel-body], [data-testid="side-panel-new-tab-view"]')
-            )) checkSide = true;
-            if (!checkHome && (
-              node.matches?.('.agy-home, [data-testid="home-greeting"]') ||
-              node.querySelector?.('.agy-home, [data-testid="home-greeting"]')
-            )) checkHome = true;
-          }
-        }
-        for (const node of m.removedNodes) {
-          if (node.nodeType === 1) {
-            if (node.id === SIDE_ID || node.querySelector?.('#' + SIDE_ID)) checkSide = true;
-            if (node.id === HOME_ID || node.querySelector?.('#' + HOME_ID)) checkHome = true;
-          }
-        }
-      }
-      if (checkSide && checkHome) break;
-    }
-    if (!document.getElementById(ITEM_ID) && !menuTimer) {
-      menuTimer = setTimeout(() => { menuTimer = null; mountMenuItem(); }, 120);
-    }
-    if (checkSide && !sideTimer) {
-      sideTimer = setTimeout(() => { sideTimer = null; mountSideCard(); }, 200);
-    }
-    if (checkHome && !homeTimer) {
-      homeTimer = setTimeout(() => { homeTimer = null; mountHomeCard(); }, 200);
-    }
+  // 仅作低频兜底，避免在无 DOM 变动时高频轮询 querySelector
+  timers.push(setInterval(reconcileDom, 5000));
+
+  // 节流 MutationObserver：回调内不做全树 mutations 遍历与 querySelector，
+  // 避免聊天流式输出或桌宠粒子动画期间主线程被反复阻塞
+  const mo = new MutationObserver(() => {
+    scheduleDomReconcile(350);
   });
   mo.observe(document.body, { childList: true, subtree: true });
 
@@ -3033,6 +3015,7 @@ body.theme-dark .agy-cmd-tag,body[class*="theme-dark"] .agy-cmd-tag{background:r
 
   const modelMo = new MutationObserver(() => checkModelSwitch());
   function bindModelObserver() {
+    if (AC_STATE.observedTrigger && AC_STATE.observedTrigger.isConnected) return;
     const trigger = document.querySelector('[data-testid="model-selector-trigger"]');
     if (!trigger || trigger === AC_STATE.observedTrigger) return;
     modelMo.disconnect();
@@ -3043,6 +3026,26 @@ body.theme-dark .agy-cmd-tag,body[class*="theme-dark"] .agy-cmd-tag{background:r
   bindModelObserver();
   checkModelSwitch();
 
+  let acWatchTimer = null;
+  function syncAcWatch() {
+    if (AC_STATE.intentArmed || AC_STATE.pending) {
+      if (!acWatchTimer) {
+        acWatchTimer = setInterval(() => {
+          bindModelObserver();
+          checkModelSwitch();
+          if (!AC_STATE.intentArmed && !AC_STATE.pending) {
+            clearInterval(acWatchTimer);
+            acWatchTimer = null;
+          }
+        }, 400);
+      }
+    } else if (acWatchTimer) {
+      clearInterval(acWatchTimer);
+      acWatchTimer = null;
+    }
+  }
+  cleanups.push(() => { if (acWatchTimer) { clearInterval(acWatchTimer); acWatchTimer = null; } });
+
   const armModelIntent = (cid) => {
     AC_STATE.intentConvId = cid;
     AC_STATE.intentFromModel = readActiveModel() || AC_STATE.lastModel;
@@ -3050,6 +3053,7 @@ body.theme-dark .agy-cmd-tag,body[class*="theme-dark"] .agy-cmd-tag{background:r
     AC_STATE.intentMenuOpen = false;
     AC_STATE.intentPicked = false;
     AC_STATE.intentUntil = Date.now() + AC_INTENT_OPEN_MS;
+    syncAcWatch();
   };
   const onAcPointerDown = (e) => {
     const target = e.target;
@@ -3104,16 +3108,18 @@ body.theme-dark .agy-cmd-tag,body[class*="theme-dark"] .agy-cmd-tag{background:r
   cleanups.push(() => document.removeEventListener('beforeinput', onComposerInput, true));
   cleanups.push(() => { modelMo.disconnect(); clearAcIntent(); cancelAutoCompact(); });
 
-  let lastPath = location.pathname;
-  timers.push(setInterval(() => {
-    if (location.pathname !== lastPath) {
-      lastPath = location.pathname;
-      mountSideCard();
-      mountHomeCard();
-    }
+  reconcileHooks = () => {
     bindModelObserver();
     checkModelSwitch();
-  }, 600));
+    syncAcWatch();
+  };
+  const onNavChange = () => scheduleDomReconcile(80);
+  window.addEventListener('popstate', onNavChange);
+  window.addEventListener('hashchange', onNavChange);
+  cleanups.push(() => {
+    window.removeEventListener('popstate', onNavChange);
+    window.removeEventListener('hashchange', onNavChange);
+  });
   timers.push(setTimeout(() => { mountSideCard(); mountHomeCard(); bindModelObserver(); checkModelSwitch(); }, 200));
 
   window.__agyCtxDispose = function () {

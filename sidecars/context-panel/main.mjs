@@ -200,7 +200,7 @@ function dataFingerprint(appDir) {
 
 let isPanelOpen = false;
 function getMinInterval() {
-  return isPanelOpen ? 10000 : 25000;
+  return isPanelOpen ? 15000 : 45000;
 }
 
 let stats = { data: null, json: "", hash: "", fp: "", at: 0 };
@@ -338,6 +338,7 @@ async function evalIn(cdp, sessionId, expression) {
   return r?.result?.value;
 }
 
+const MAX_DETAIL_CACHE = 20;
 const sessionDetailCache = new Map(); // id -> { fingerprint, events, fileChanges, stepRecords }
 
 async function getSessionDetail(convId, eventLimit = 150, stepLimit = 300) {
@@ -347,7 +348,11 @@ async function getSessionDetail(convId, eventLimit = 150, stepLimit = 300) {
     const st = statSync(transcript);
     const fingerprint = st.mtimeMs + ":" + st.size;
     const cached = sessionDetailCache.get(convId);
-    if (cached && cached.fingerprint === fingerprint) return cached;
+    if (cached && cached.fingerprint === fingerprint) {
+      sessionDetailCache.delete(convId);
+      sessionDetailCache.set(convId, cached);
+      return cached;
+    }
     const mod = await getStatsMod();
     const parsed = mod.parseTranscript(transcript, { captureContextEvents: true, captureFileChanges: true });
     const entry = {
@@ -356,15 +361,19 @@ async function getSessionDetail(convId, eventLimit = 150, stepLimit = 300) {
       fileChanges: (parsed.fileOps || []).filter((op) => op.op === "write" || op.op === "edit"),
       stepRecords: (parsed.stepRecords || []).slice(-stepLimit),
     };
+    sessionDetailCache.delete(convId);
     sessionDetailCache.set(convId, entry);
+    if (sessionDetailCache.size > MAX_DETAIL_CACHE) {
+      const oldestKey = sessionDetailCache.keys().next().value;
+      if (oldestKey !== undefined) sessionDetailCache.delete(oldestKey);
+    }
     return entry;
   } catch {
     return null;
   }
 }
 
-async function pagePayload(cdp, sessionId, state) {
-  const payload = JSON.parse(stats.json);
+async function pagePayload(cdp, sessionId, state, knownPageHash) {
   let conversationId = "";
   try {
     const pathname = await evalIn(cdp, sessionId, "location.pathname");
@@ -372,48 +381,58 @@ async function pagePayload(cdp, sessionId, state) {
     if (match) conversationId = match[1];
   } catch { /* 页面路由读取失败时只推送聚合统计 */ }
 
+  let detail = null;
   let eventFingerprint = "";
-  const sessions = payload.sessions || [];
-  const session = sessions.find((s) => String(s.id) === conversationId);
-  if (conversationId && session && appDirCache) {
-    const detail = await getSessionDetail(conversationId, 150, 300);
-    if (detail) {
-      eventFingerprint = detail.fingerprint;
-      state.activeContextEvents = { id: conversationId, ...detail };
-      session.contextEvents = detail.events;
-      session.contextEventCount = detail.events.length;
-      session.contextEventsHash = detail.fingerprint;
-      session.fileChanges = detail.fileChanges;
-      session.stepRecords = detail.stepRecords;
-    }
-  }
-
-  // 为最近 10 个会话也补齐轻量明细，避免在总览弹窗切换会话时 By Step / Context Events 为空
-  let recentCount = 0;
-  for (const s of sessions) {
-    if (recentCount >= 10) break;
-    if (!s || !s.id || String(s.id) === conversationId) continue;
-    recentCount++;
-    const detail = await getSessionDetail(String(s.id), 60, 100);
-    if (detail) {
-      s.contextEvents = detail.events;
-      s.contextEventCount = detail.events.length;
-      s.contextEventsHash = detail.fingerprint;
-      s.fileChanges = detail.fileChanges;
-      s.stepRecords = detail.stepRecords;
-    }
+  if (conversationId && appDirCache) {
+    detail = await getSessionDetail(conversationId, 150, 300);
+    if (detail) eventFingerprint = detail.fingerprint;
   }
 
   const hash = createHash("sha1")
     .update(stats.hash).update("\0").update(conversationId).update("\0").update(eventFingerprint)
+    .update("\0").update(state.isPanelOpen ? "1" : "0")
     .digest("hex").slice(0, 16);
+
+  if (knownPageHash && knownPageHash === hash) {
+    return { json: "", hash, unchanged: true };
+  }
+
+  const payload = JSON.parse(stats.json);
+  const sessions = payload.sessions || [];
+  const session = sessions.find((s) => String(s.id) === conversationId);
+  if (session && detail) {
+    state.activeContextEvents = { id: conversationId, ...detail };
+    session.contextEvents = detail.events;
+    session.contextEventCount = detail.events.length;
+    session.contextEventsHash = detail.fingerprint;
+    session.fileChanges = detail.fileChanges;
+    session.stepRecords = detail.stepRecords;
+  }
+
+  // 仅当总览浮层打开时，才为最近 10 个会话补齐轻量明细，避免后台闲置时无谓解析/序列化
+  if (state.isPanelOpen) {
+    let recentCount = 0;
+    for (const s of sessions) {
+      if (recentCount >= 10) break;
+      if (!s || !s.id || String(s.id) === conversationId) continue;
+      recentCount++;
+      const d = await getSessionDetail(String(s.id), 60, 100);
+      if (d) {
+        s.contextEvents = d.events;
+        s.contextEventCount = d.events.length;
+        s.contextEventsHash = d.fingerprint;
+        s.fileChanges = d.fileChanges;
+        s.stepRecords = d.stepRecords;
+      }
+    }
+  }
+
   payload.dataHash = hash;
-  return { json: JSON.stringify(payload).replace(/</g, "\\u003c"), hash };
+  return { json: JSON.stringify(payload).replace(/</g, "\\u003c"), hash, unchanged: false };
 }
 
 async function sync(cdp, sessionId, state, changed) {
   if (!stats.data) return;
-  const payload = await pagePayload(cdp, sessionId, state);
   const b = readBuild();
   // 页面里当前的构建版本 + 数据版本 + 前端待持久化设置 + 浮层是否打开
   const probe = await evalIn(cdp, sessionId,
@@ -426,13 +445,16 @@ async function sync(cdp, sessionId, state, changed) {
     await evalIn(cdp, sessionId, "window.__agyPendingSettings = null;");
   }
 
-  if (pageBuild !== b.hash) {
+  const needInject = pageBuild !== b.hash;
+  const payload = await pagePayload(cdp, sessionId, state, needInject ? "" : pageHash);
+
+  if (needInject) {
     const v = await evalIn(cdp, sessionId, buildInjectionScript(b, payload.json));
     LOG("inject:", v, "build", b.hash);
     state.pushedHash = payload.hash;
     return;
   }
-  if (pageHash !== payload.hash || (changed && state.pushedHash !== payload.hash)) {
+  if (!payload.unchanged && (pageHash !== payload.hash || (changed && state.pushedHash !== payload.hash))) {
     await evalIn(cdp, sessionId, "window.__agyCtxUpdate && window.__agyCtxUpdate(" + payload.json + ")");
     state.pushedHash = payload.hash;
   }
@@ -525,7 +547,7 @@ async function tick() {
     pageSessions.clear();
   }
   // 成功一轮后清零失败计数，面板未打开时降低轮询开销
-  const baseDelay = isPanelOpen ? 10000 : 25000;
+  const baseDelay = getMinInterval();
   const delay = consecutiveFailures > 0
     ? Math.min(baseDelay + consecutiveFailures * 3000, 30000)
     : baseDelay;

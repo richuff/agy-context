@@ -1058,11 +1058,11 @@ export async function collectAll(appDir, opts = {}) {
     const dbMeta = hasDb ? getFileMeta(dbPath) : "none";
 
     let item = sessionParseCache.get(s.conversation_id);
-    let sess, t, dbInfo;
+    let sess, agg, dbInfo;
 
     if (item && item.trMeta === trMeta && item.dbMeta === dbMeta) {
-      sess = JSON.parse(JSON.stringify(item.sess));
-      t = item.t;
+      sess = { ...item.sess };
+      agg = item.agg;
       dbInfo = item.dbInfo;
     } else {
       sess = {
@@ -1086,7 +1086,7 @@ export async function collectAll(appDir, opts = {}) {
         hasDb, hasTranscript: hasTr,
       };
 
-      t = hasTr ? parseTranscript(trPath) : null;
+      const t = hasTr ? parseTranscript(trPath) : null;
       if (t) {
         sess.contextEventCount = t.contextEventCount || 0;
         sess.tokens = {
@@ -1219,11 +1219,57 @@ export async function collectAll(appDir, opts = {}) {
       }
       sess.files = dbInfo.files;
 
+      // 仅缓存轻量聚合结果，释放 t.events/t.fileOps 等大数组避免常驻内存膨胀
+      if (t) {
+        const aggDaily = {};
+        const aggHourly = {};
+        for (const ev of t.events) {
+          if (!ev.at) continue;
+          const localTime = localDateHour(ev.at);
+          if (!localTime) continue;
+          const day = localTime.day;
+          const hour = localTime.hour;
+          const d = aggDaily[day] || (aggDaily[day] = { tokens: 0, cost: 0, requests: 0 });
+          const tok = ev.in + ev.out;
+          d.tokens += tok;
+          d.requests++;
+          d.cost += typeof ev.cost === "number"
+            ? ev.cost
+            : calcTokenCost(ev.in || 0, ev.cache || 0, ev.out || 0, ev.model || "");
+          if (hour) aggHourly[hour] = (aggHourly[hour] || 0) + tok;
+        }
+        const aggModels = {};
+        for (const [m, c] of Object.entries(t.models || {})) {
+          const nm = normalizeModel(m);
+          if (nm) aggModels[nm] = (aggModels[nm] || 0) + c;
+        }
+        agg = {
+          models: aggModels,
+          toolUsage: { ...(t.toolCalls || {}) },
+          daily: aggDaily,
+          hourly: aggHourly,
+          timeCats: { ...(t.timeCats || {}) },
+          execRecords: (t.execRecords || []).slice(-100).map((rec) => ({ ...rec, session: sess.shortId, title: sess.title })),
+          programCounts: { ...(t.programCounts || {}) },
+          failedCount: t.failedCount || 0,
+          bgCount: t.bgCount || 0,
+          exitCodes: { ...(t.exitCodes || {}) },
+          skills: { ...(t.skills || {}) },
+          types: { ...(t.types || {}) },
+          statuses: { ...(t.statuses || {}) },
+          commands: { ...(t.commands || {}) },
+          firstAt: t.firstAt || null,
+          lastAt: t.lastAt || null,
+        };
+      } else {
+        agg = null;
+      }
+
       sessionParseCache.set(s.conversation_id, {
         trMeta,
         dbMeta,
-        sess: JSON.parse(JSON.stringify(sess)),
-        t,
+        sess: { ...sess },
+        agg,
         dbInfo
       });
     }
@@ -1235,56 +1281,49 @@ export async function collectAll(appDir, opts = {}) {
       result.workspaces[key] = (result.workspaces[key] || 0) + 1;
     }
 
-    if (t) {
-      for (const [m, c] of Object.entries(t.models)) {
-        const nm = normalizeModel(m);
-        if (nm) result.models[nm] = (result.models[nm] || 0) + c;
+    if (agg) {
+      for (const [nm, c] of Object.entries(agg.models)) {
+        result.models[nm] = (result.models[nm] || 0) + c;
       }
-      for (const [nm, c] of Object.entries(t.toolCalls)) {
+      for (const [nm, c] of Object.entries(agg.toolUsage)) {
         result.toolUsage[nm] = (result.toolUsage[nm] || 0) + c;
       }
-      for (const ev of t.events) {
-        if (!ev.at) continue;
-        const localTime = localDateHour(ev.at);
-        if (!localTime) continue;
-        const day = localTime.day;
-        const hour = localTime.hour;
-        result.daily[day] = result.daily[day] || { tokens: 0, cost: 0, requests: 0, steps: 0 };
-        const tok = ev.in + ev.out;
-        result.daily[day].tokens += tok;
-        result.daily[day].requests++;
-        result.daily[day].cost += typeof ev.cost === "number"
-          ? ev.cost
-          : calcTokenCost(ev.in || 0, ev.cache || 0, ev.out || 0, ev.model || "");
-        if (hour) result.hourly[hour] = (result.hourly[hour] || 0) + tok;
+      for (const [day, d] of Object.entries(agg.daily)) {
+        const rd = result.daily[day] || (result.daily[day] = { tokens: 0, cost: 0, requests: 0, steps: 0 });
+        rd.tokens += d.tokens;
+        rd.requests += d.requests;
+        rd.cost += d.cost;
+      }
+      for (const [hour, tok] of Object.entries(agg.hourly)) {
+        result.hourly[hour] = (result.hourly[hour] || 0) + tok;
       }
       result.totals.activeSeconds += sess.activeSeconds;
       result.totals.wallSeconds += sess.wallSeconds;
 
-      for (const [k, v] of Object.entries(t.timeCats || {})) {
+      for (const [k, v] of Object.entries(agg.timeCats)) {
         result.timeCats[k] = (result.timeCats[k] || 0) + (v || 0);
       }
-      for (const rec of t.execRecords || []) {
-        result.execRecords.push({ ...rec, session: sess.shortId, title: sess.title });
+      for (const rec of agg.execRecords) {
+        result.execRecords.push(rec);
       }
-      for (const [k, v] of Object.entries(t.programCounts || {})) {
+      for (const [k, v] of Object.entries(agg.programCounts)) {
         result.programCounts[k] = (result.programCounts[k] || 0) + v;
       }
-      result.execSummary.failed += t.failedCount || 0;
-      result.execSummary.bg += t.bgCount || 0;
-      for (const [k, v] of Object.entries(t.exitCodes || {})) {
+      result.execSummary.failed += agg.failedCount;
+      result.execSummary.bg += agg.bgCount;
+      for (const [k, v] of Object.entries(agg.exitCodes)) {
         result.exitCodes[k] = (result.exitCodes[k] || 0) + v;
       }
-      for (const [k, v] of Object.entries(t.skills || {})) {
+      for (const [k, v] of Object.entries(agg.skills)) {
         result.skills[k] = (result.skills[k] || 0) + v;
       }
-      for (const [k, v] of Object.entries(t.types || {})) {
+      for (const [k, v] of Object.entries(agg.types)) {
         result.types[k] = (result.types[k] || 0) + v;
       }
-      for (const [k, v] of Object.entries(t.statuses || {})) {
+      for (const [k, v] of Object.entries(agg.statuses)) {
         result.statuses[k] = (result.statuses[k] || 0) + v;
       }
-      for (const [k, v] of Object.entries(t.commands || {})) {
+      for (const [k, v] of Object.entries(agg.commands)) {
         result.commands[k] = (result.commands[k] || 0) + v;
       }
 
@@ -1295,11 +1334,11 @@ export async function collectAll(appDir, opts = {}) {
       result.totals.totalTokens += sess.tokens.total;
       result.totals.estCostUSD += sess.tokens.costUSD;
 
-      if (t.firstAt && (!result.totals.firstAt || t.firstAt < result.totals.firstAt)) {
-        result.totals.firstAt = t.firstAt;
+      if (agg.firstAt && (!result.totals.firstAt || agg.firstAt < result.totals.firstAt)) {
+        result.totals.firstAt = agg.firstAt;
       }
-      if (t.lastAt && (!result.totals.lastAt || t.lastAt > result.totals.lastAt)) {
-        result.totals.lastAt = t.lastAt;
+      if (agg.lastAt && (!result.totals.lastAt || agg.lastAt > result.totals.lastAt)) {
+        result.totals.lastAt = agg.lastAt;
       }
     }
 
