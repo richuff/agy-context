@@ -213,6 +213,9 @@ if (mod) {
 // ---------- 2. CLI 行为 ----------
 console.log("\n【2】CLI 行为");
 
+const hasLocalAgyDir = ["antigravity", "antigravity-cli", "antigravity-ide"]
+  .some((name) => existsSync(join(homedir(), ".gemini", name)));
+
 {
   const r = run(["--help"]);
   if (r.code === 0 && r.out.includes("--json") && r.out.includes("--session"))
@@ -220,7 +223,9 @@ console.log("\n【2】CLI 行为");
   else bad("--help 显示用法", r.err || r.out.slice(0, 200));
 }
 
-{
+if (!hasLocalAgyDir) {
+  console.log("  (跳过 --json / --days：本机没有 Antigravity 数据目录)");
+} else {
   const r = run(["--json"]);
   let d = null;
   try {
@@ -249,7 +254,7 @@ console.log("\n【2】CLI 行为");
   }
 }
 
-{
+if (hasLocalAgyDir) {
   const r = run(["--json", "--days", "1"]);
   let d = null;
   try {
